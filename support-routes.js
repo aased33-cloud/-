@@ -37,7 +37,7 @@ module.exports=function(app,pool,user,admin,wrap){
      const person=state.staff.find(x=>Number(x.id)===id);if(person.base===dest.workplace)await c.query('DELETE FROM daily_workplace_support WHERE work_date=$1::date AND employee_id=$2',[date,id]);
      else await c.query('INSERT INTO daily_workplace_support(work_date,employee_id,workplace,shift) VALUES($1::date,$2,$3,$4) ON CONFLICT(work_date,employee_id) DO UPDATE SET workplace=EXCLUDED.workplace,shift=EXCLUDED.shift,updated_at=now()',[date,id,dest.workplace,dest.workplace==='싱그린'?dest.shift:null]);
     }
-    await c.query('INSERT INTO audit_log(actor_id,action,before_data,after_data) VALUES($1,$2,$3,$4)',[req.user.id,'휴일 근무자 교환',JSON.stringify({date,slots}),JSON.stringify({date,employee_ids:ids})]);await c.query('COMMIT');return res.json({ok:true});
+    await c.query('COMMIT');return res.json({ok:true});
    }
    if(weekday===0||weekday===6){await c.query('ROLLBACK');return res.status(409).json({error:'등록되지 않은 주말은 교환할 수 없습니다.'})}
    const people=(await c.query(`SELECT e.id,a.workplace AS base FROM employees e JOIN monthly_workplace_assignments a ON a.employee_id=e.id AND a.month=$1::date WHERE e.active=true AND e.id=ANY($2::bigint[])`,[month+'-01',ids])).rows;
@@ -64,7 +64,7 @@ module.exports=function(app,pool,user,admin,wrap){
    for(const {person,weekly:from} of positions){const dest=positions.find(x=>Number(x.person.id)!==Number(person.id));if(dest.weekly){const w=dest.weekly;await c.query('INSERT INTO weekly_shift_overrides(workplace,shift,week_start,slot,work_date,employee_id) VALUES($1,$2,$3::date,$4,$5::date,$6) ON CONFLICT(workplace,shift,week_start,slot,work_date) DO UPDATE SET employee_id=EXCLUDED.employee_id,updated_at=now()',[w.workplace,w.shift,w.week_start,w.slot,date,person.id])}
     if(dest.workplace!==person.base){const shift=dest.workplace==='싱그린'?(dest.weekly?.shift||dest.support?.shift||String(shifts[dest.person.id]||'')):null;if(dest.workplace==='싱그린'&&!['조출','후출'].includes(shift)){await c.query('ROLLBACK');return res.status(400).json({error:'싱그린 근무시간을 확인하세요.'})}await c.query('INSERT INTO daily_workplace_support(work_date,employee_id,workplace,shift) VALUES($1::date,$2,$3,$4)',[date,person.id,dest.workplace,shift])}
    }
-   await c.query('INSERT INTO audit_log(actor_id,action,after_data) VALUES($1,$2,$3)',[req.user.id,'근무자 교환',JSON.stringify({date,employee_ids:ids,positions:positions.map(p=>({employee_id:p.person.id,base:p.person.base,workplace:p.workplace,shift:p.weekly?.shift||p.support?.shift||null})),shifts})]);await c.query('COMMIT');res.json({ok:true});
+   await c.query('COMMIT');res.json({ok:true});
   }catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}
  }));
  app.put('/api/workplace-support',user,admin,wrap(async(req,res)=>{
@@ -92,8 +92,8 @@ module.exports=function(app,pool,user,admin,wrap){
     await c.query('INSERT INTO daily_workplace_support(work_date,employee_id,workplace,shift) VALUES($1::date,$2,$3,$4) ON CONFLICT(work_date,employee_id) DO UPDATE SET workplace=EXCLUDED.workplace,shift=EXCLUDED.shift,updated_at=now()',[date,id,workplace,shift]);
     if(replaced)await c.query('DELETE FROM daily_workplace_support WHERE work_date=$1::date AND employee_id=$2',[date,replaceId]);
    }else await c.query('DELETE FROM daily_workplace_support WHERE work_date=$1::date AND employee_id=$2',[date,id]);
-   if(replaced)await c.query('INSERT INTO audit_log(actor_id,action,before_data,after_data) VALUES($1,$2,$3,$4)',[req.user.id,'지원자 변경',JSON.stringify({date,employee_id:replaceId,workplace,shift}),JSON.stringify({date,employee_id:id,workplace,shift})]);
-   await c.query('INSERT INTO audit_log(actor_id,action,before_data,after_data) VALUES($1,$2,$3,$4)',[req.user.id,'날짜별 작업장 지원 변경',JSON.stringify({date,employee_id:id,workplace:before?.workplace||null,shift:before?.shift||null}),JSON.stringify({date,employee_id:id,workplace,shift})]);await c.query('COMMIT');res.json({ok:true});
+
+   await c.query('COMMIT');res.json({ok:true});
   }catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}
  }));
 };

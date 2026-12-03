@@ -134,3 +134,109 @@ input.plan-slot{width:100%;min-width:0;text-align:center;font:inherit;background
  #app:has(.bottom-add)>.bottom-add{flex:none;position:static;border-top:1px solid #e2eaf3;background:#fff;padding:6px 12px calc(6px + env(safe-area-inset-bottom))}
  #app:has(.bottom-add)>.bottom-add button{width:min(100%,320px);min-height:42px;margin:0 auto}
 }
+/* 날짜별 휴일근무 선택 */
+.holiday-compact-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 0;border-bottom:1px solid #e5edf5}.holiday-compact-row strong{min-width:190px}.holiday-compact-row select{min-width:130px;min-height:42px;padding:7px 9px;background:#fff;border:1px solid #ccdcec;border-radius:8px}.holiday-save-feedback{font-size:12px;color:#286246;overflow-wrap:anywhere}.holiday-night-settings{margin-top:16px;border:1px solid #d8e6f4;border-radius:10px;padding:10px 12px}.holiday-night-settings summary{cursor:pointer;font-weight:700;min-height:38px}.holiday-night-settings summary span:last-child{margin-left:10px;font-size:12px;color:#486b8e}.holiday-night-settings summary:focus-visible{outline:2px solid #1767bf}
+@media(max-width:760px){.holiday-compact-row{gap:6px}.holiday-compact-row strong{min-width:0;flex:1 1 140px}.holiday-compact-row select{min-width:108px}.holiday-save-feedback{flex-basis:100%}.holiday-night-settings summary span{display:inline-block}}
+.registration-status-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.registration-status-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px}.registration-status-card{padding:12px;border:1px solid #dbe8f3;border-radius:10px}.registration-status-card h3{margin:0 0 9px}.registration-status-card h3 small,.registration-status-card dd small{font-size:12px;color:#71859b;font-weight:400}.registration-status-card dl{margin:0}.registration-status-card dl div{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid #eef3f7}.registration-status-card dd{margin:0;text-align:right;font-weight:600}
+@media(max-width:760px){.registration-status-heading .button{min-height:42px}.registration-status-card{padding:10px}.registration-status-card dl div{font-size:13px}}
+/* 휴일 등록: 한 날짜를 한 줄로 선택 */
+.holiday-night-intro{font-weight:700;color:#284e73;line-height:1.45;margin:10px 0}
+.holiday-date-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:7px 0}
+.holiday-date-row .holiday-date{flex:1 1 120px;min-width:0;display:flex;align-items:center;gap:4px}
+.holiday-date-row .holiday-date strong{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.holiday-date-row .holiday-date small{flex:none;color:#788a9c;font-size:11px;white-space:nowrap}
+.holiday-choice{display:inline-flex;flex:none;border:1px solid #c7d8ea;border-radius:8px;overflow:hidden}
+.holiday-choice-button{min-width:48px;min-height:42px;padding:7px 9px;border:0;background:#fff;color:#38516c;font:inherit;font-size:13px}
+.holiday-choice-button+button{border-left:1px solid #c7d8ea}
+.holiday-choice-button.is-available{background:#1767bf;color:#fff;font-weight:700}
+.holiday-choice-button.is-unavailable{background:#b34450;color:#fff;font-weight:700}
+.holiday-choice-button:disabled{opacity:.55;cursor:not-allowed}
+.holiday-choice-button:focus-visible{position:relative;outline:2px solid #203e79;outline-offset:-3px}
+.holiday-save-feedback:empty{display:none}.holiday-save-feedback.is-error{color:#b02a37}
+@media(max-width:760px){.holiday-date-row{gap:4px}.holiday-date-row .holiday-date{flex:1 1 122px}.holiday-date-row .holiday-date strong{font-size:12px}.holiday-choice-button{min-width:46px;min-height:42px;padding:6px}.holiday-date-row .holiday-save-feedback{flex:0 1 auto;font-size:11px}.holiday-date-row .holiday-save-feedback.is-error{flex-basis:100%}}
+/* 작업장별 상자 높이는 직원 명단에 맞춥니다. */
+.workplace-cards{display:block;columns:3;column-gap:12px}
+.workplace-card{display:inline-block;width:100%;break-inside:avoid;vertical-align:top;margin:0 0 12px}
+@media(max-width:1100px){.workplace-cards{columns:2}}
+@media(max-width:760px){.workplace-cards{columns:1}.workplace-card{margin-bottom:8px}}
+/* 근무시간과 이름은 모바일에서도 줄임 없이 표시합니다. */
+@media(max-width:760px){.roster-col-time{width:clamp(44px,12vw,86px)}.roster-week-table{font-size:clamp(8px,2.2vw,11px)}.roster-week-table .roster-time{font-size:clamp(6.5px,1.7vw,10px);letter-spacing:-.3px}.roster-toolbar .row{display:flex;gap:6px;flex-wrap:wrap}.roster-toolbar .row .button{flex:1 1 auto;min-height:42px;padding:7px 9px;font-size:12px}}
+.roster-warning-groups{display:grid;gap:10px;margin-top:10px}.roster-warning-date{padding:8px 10px;background:#fff;border:1px solid #eadbbf;border-radius:8px}.roster-warning-date h4{margin:0 0 5px}.roster-warning-work{padding:4px 0}.roster-warning-work strong{font-size:12px}.roster-warning-work ul{margin:4px 0;padding-left:20px;max-height:none}
+/* 작업장색은 유지하고 야간 행에는 옅은 남색을 겹칩니다. */
+.roster-week-table tbody tr.roster-night>td:not(.roster-outside),.roster-week-table tbody tr.roster-night>.roster-time{background-image:linear-gradient(rgba(31,69,124,.13),rgba(31,69,124,.13))}
+.roster-dot-night{background:#9eafca}
+
+.notification-list {max-height:min(60vh,36rem);overflow-y:auto;display:grid;gap:.5rem}.notification-list article {margin:0;background:#edf7ff;border-color:#c8e5f7}.notification-list article p {margin:.4rem 0;overflow-wrap:anywhere}#notification-bell {white-space:nowrap;min-width:44px;min-height:40px}
+.notification-list article,#event-notify .notice,#delete-notify .notice {background:#edf7ff;border-color:#c8e5f7;color:#193a60}
+
+/* 시안의 하늘색 계열과 읽기 쉬운 요약 표 */
+.top{background:#e4f2fe;border-bottom-color:#cce2f4}
+.nav-group-items{border-color:#cfe1f1}
+.registration-steps{display:flex;flex-wrap:wrap;gap:6px}
+.registration-steps .button{flex:1 1 auto;text-align:center;background:#eef5fb;border-color:#d8e7f3;color:#39536c}
+.registration-steps .button.primary{background:#1767bf;border-color:#1767bf;color:#fff}
+.registration-confirmation{background:#e4f3ff;border-color:#cae5f8;color:#174d7d}
+.registration-confirmation strong{font-size:15px;color:#075aa9}
+.registration-status-heading{padding:12px;border-radius:9px;background:#e1f1ff;margin-bottom:12px;color:#104f8f}
+.registration-status-table-wrap{overflow-x:auto;border:1px solid #d4e3f0;border-radius:9px}
+.registration-status-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px}
+.registration-status-table th,.registration-status-table td{border:1px solid #e0ebf3;padding:9px 5px;text-align:center;overflow-wrap:anywhere}
+.registration-status-table thead th{background:#e0f0ff;color:#193a60}
+.registration-status-table tbody th{font-weight:700}
+.registration-status-table small{display:block;color:#72869a;font-size:10px;font-weight:400}
+.registration-status-value{display:inline-block;border-radius:999px;padding:4px 8px;background:#edf2f6;color:#526478;font-weight:600}
+.registration-status-value[data-status="등록 완료"],.registration-status-value[data-status="일정 없음"]{background:#d9edff;color:#115a9b}
+.registration-status-value[data-status="미등록"],.registration-status-value[data-status="일부 미등록"],.registration-status-value[data-status="미확인"]{background:#fff0df;color:#9b500d}
+.holiday-registration .holiday-night-intro{padding:10px 12px;border-radius:8px;background:#e5f4ff;color:#134b80;font-weight:700}
+.holiday-registration #holiday-all{background:#1767bf;border-color:#1767bf;color:#fff}
+.holiday-registration .holiday-choice-button.is-unavailable{background:#164c83;color:#fff}
+.holiday-registration .holiday-night-settings{background:#f8fbff}
+.weekly-calendar-head{background:#e1effb}
+.notification-list article{border-radius:8px}
+@media(max-width:760px){
+ .top-right .nav.is-open{background:#f5faff}
+ .nav-mobile-label{color:#164b7d;background:#e0f0ff;border-radius:7px;padding:10px;margin:5px 0}
+ .registration-steps{flex-wrap:nowrap;gap:4px}
+ .registration-steps .button{flex:1 1 0;min-width:0;padding:6px 3px;font-size:11px}
+ .registration-actions>button{flex:1 1 auto}
+ .registration-status-heading{padding:9px}
+ .registration-status-table{font-size:11px}
+ .registration-status-table th,.registration-status-table td{padding:7px 2px}
+ .registration-status-value{padding:4px 3px;font-size:11px}
+}
+
+/* 모바일 달력: 근태 종류별 기록 건수. 공백 인원 강조는 별도 유지. */
+.mobile-type-counts{display:none}
+@media(max-width:760px){
+ .calendar .day .event,.calendar .day .more{display:none}
+ .calendar .mobile-type-counts{display:flex;flex-wrap:wrap;align-content:flex-start;gap:2px 3px;min-width:0;margin-top:2px}
+ .calendar .mobile-type-count{display:inline-flex;align-items:center;gap:2px;min-height:16px;max-width:100%;font-size:10px;line-height:1.2;font-weight:700;color:#26384d;white-space:nowrap}
+ .calendar .mobile-type-count .dot{display:inline-block;flex:none;width:7px;height:7px;margin:0}
+ .calendar .day{overflow:visible}
+ .calendar-card .legend{gap:5px 9px;margin-bottom:10px}
+ .calendar-card .legend span{font-size:11px}
+}
+.calendar-mobile-help{display:none}
+@media(max-width:760px){.calendar-mobile-help{display:block;margin:2px 0 6px;color:#536b80;font-size:11px;line-height:1.4}}
+
+/* 휴일 가능 여부: 설정을 펼치면 같은 위치에서 야간을 편집합니다. */
+.holiday-registration #holiday-all{min-width:min(100%,240px)}
+.holiday-registration .holiday-night-settings{border:0;background:transparent;padding:0;margin:12px 0 0}
+.holiday-registration .holiday-night-settings summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;border:1px solid #b3cde5;border-radius:8px;padding:8px 12px;background:#f2f8fd;color:#174775;list-style:none}
+.holiday-registration .holiday-night-settings summary::-webkit-details-marker{display:none}
+.holiday-registration .holiday-night-settings summary:after{content:'⌄';font-size:19px;margin-left:auto}
+.holiday-registration .holiday-night-settings[open] summary:after{content:'⌃'}
+.holiday-registration .holiday-list-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px;padding:9px 12px;background:#d9edff;color:#193e64;border-radius:8px 8px 0 0}
+.holiday-registration .holiday-list-heading span{font-size:12px;color:#456986}
+.holiday-registration .holiday-night-settings[open] ~ #holiday-day-section{display:none}
+.holiday-registration .holiday-compact-row{background:#fff;padding:8px 10px}
+@media(max-width:760px){.holiday-registration #holiday-all{width:100%}.holiday-registration .holiday-night-settings summary{flex-wrap:wrap}.holiday-registration .holiday-list-heading{margin-top:10px}}
+
+/* 모바일 작업장 이름을 사번 순으로 가지런히 배치 */
+@media(max-width:760px){
+ .workplace-card-people{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;align-items:stretch}
+ .workplace-card-people .workplace-member{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;width:100%;min-width:0;min-height:44px;padding:5px 2px;text-align:center;font-size:12px;line-height:1.25;overflow-wrap:anywhere;word-break:keep-all}
+ .workplace-card-people .workplace-member>span{max-width:100%;overflow-wrap:anywhere}
+ .workplace-card-people .workplace-member small{font-size:10px;line-height:1.2;padding:2px 3px;white-space:nowrap}
+ .workplace-card-people .workplace-empty{grid-column:1/-1}
+}

@@ -38,3 +38,11 @@ test('employee can change unavailable to available within the open registration 
  await request(app).put('/api/holiday-preferences/'+row.id).set('x-test-role','employee').send({status:'available',night_status:'allowed'}).expect(200);
  const pref=(await db.query('SELECT status,night_status FROM holiday_preferences WHERE holiday_id=$1 AND employee_id=2',[row.id])).rows[0];assert.deepEqual(pref,{status:'available',night_status:'allowed'});
  }finally{await db.close()}});
+
+test('day and night availability can be saved independently in either combination',async()=>{const {db,app}=await setup();try{
+ await db.exec("INSERT INTO holiday_dates(id,holiday_date,label,excluded) VALUES(1,'2026-12-05','토',false)");
+ await request(app).put('/api/holiday-preferences/1').send({employee_id:2,status:'unavailable',night_status:'allowed'}).expect(200);
+ let row=(await db.query('SELECT status,night_status FROM holiday_preferences WHERE holiday_id=1 AND employee_id=2')).rows[0];assert.deepEqual(row,{status:'unavailable',night_status:'allowed'});
+ await request(app).put('/api/holiday-preferences/1').send({employee_id:2,status:'available',night_status:'unavailable'}).expect(200);
+ row=(await db.query('SELECT status,night_status FROM holiday_preferences WHERE holiday_id=1 AND employee_id=2')).rows[0];assert.deepEqual(row,{status:'available',night_status:'unavailable'});
+ }finally{await db.close()}});

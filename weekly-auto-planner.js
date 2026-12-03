@@ -15,7 +15,7 @@ function planWeekly({month,slots,existing=[],candidatesBySlot,counts=[],random=r
   const candidates=(candidatesBySlot[key(slot)]||[]).filter(p=>!p.reasons?.length&&!assignments.some(a=>id(a.employee_id)===id(p.id)&&overlaps(a,slot)));
   const prev=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5,7))-2,1)).toISOString().slice(0,7);
   const value=(p,m)=>usage.get([slot.workplace,slot.shift,id(p.id),m].join('|'))||0;
-  candidates.sort((a,b)=>value(a,month)-value(b,month)||value(a,prev)-value(b,prev)||Number(!!a.attendance)-Number(!!b.attendance)||Number(b.base===slot.workplace)-Number(a.base===slot.workplace)||String(a.employee_no||'').localeCompare(String(b.employee_no||''),'ko',{numeric:true})||id(a.id).localeCompare(id(b.id)));
+  candidates.sort((a,b)=>Number(b.saturdayEligible!==false)-Number(a.saturdayEligible!==false)||value(a,month)-value(b,month)||value(a,prev)-value(b,prev)||Number(!!a.attendance)-Number(!!b.attendance)||Number(b.base===slot.workplace)-Number(a.base===slot.workplace)||String(a.employee_no||'').localeCompare(String(b.employee_no||''),'ko',{numeric:true})||id(a.id).localeCompare(id(b.id)));
   if(!candidates.length){shortages.push(slot);continue}
   // Randomize only the Dongwoo night ordering among otherwise equivalent staff.
   let person=candidates[0];if(slot.workplace==='동우'&&slot.shift==='야간'){const same=candidates.filter(p=>value(p,month)===value(person,month)&&value(p,prev)===value(person,prev)&&!!p.attendance===!!person.attendance&&(p.base===slot.workplace)===(person.base===slot.workplace));person=same[random(same.length)]}
