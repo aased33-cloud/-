@@ -181,3 +181,17 @@ ALTER TABLE daily_workplace_support ADD COLUMN IF NOT EXISTS shift text;
 ALTER TABLE daily_workplace_support ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE daily_workplace_support FROM PUBLIC,anon,authenticated;
 COMMIT;
+
+-- 추가 야간 등록 대상과 월별 주간 기준 (기존 배치·기록은 변경하지 않음)
+CREATE TABLE IF NOT EXISTS monthly_night_registration_targets (
+ month date NOT NULL CHECK (EXTRACT(DAY FROM month)=1),
+ employee_id bigint NOT NULL REFERENCES employees(id) ON DELETE RESTRICT,
+ workplace text NOT NULL CHECK(workplace IN ('하림','동우')),
+ enabled boolean NOT NULL DEFAULT true,
+ confirmed_harim boolean NOT NULL DEFAULT false,
+ confirmed_dongwoo boolean NOT NULL DEFAULT false,
+ updated_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(month,employee_id)
+);
+ALTER TABLE monthly_night_registration_targets ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE monthly_night_registration_targets FROM PUBLIC,anon,authenticated;

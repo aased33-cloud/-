@@ -63,7 +63,7 @@ test('night selection uses assigned workplace and shares crossing weeks across m
   await request(app).put('/api/night-exclusions/2').send({blocked:true}).expect(200);r=await request(app).get('/api/night-registration?month=2027-01').set('x-test-role','employee').expect(200);assert.equal(r.body.blocked,true);assert.deepEqual(r.body.weeks,[]);
   await request(app).put('/api/night-registration').set('x-test-role','employee').send({month:'2027-01',confirm:true}).expect(403);
   await request(app).put('/api/night-exclusions/2').send({blocked:false}).expect(200);await db.exec("UPDATE monthly_workplace_assignments SET workplace='앤에프' WHERE month='2027-01-01' AND employee_id=2");
-  r=await request(app).get('/api/night-registration?month=2027-01').set('x-test-role','employee').expect(200);assert.equal(r.body.workplace,'동우');assert.equal(r.body.weeks[0].start,'2026-12-27');assert.equal(r.body.weeks[0].end,'2027-01-01');
+  r=await request(app).get('/api/night-registration?month=2027-01').set('x-test-role','employee').expect(200);assert.equal(r.body.workplace,null);assert.equal(r.body.baseWorkplace,'앤에프');await request(app).put('/api/night-registration/target/2').send({month:'2027-01',workplace:'동우'}).expect(200);r=await request(app).get('/api/night-registration?month=2027-01').set('x-test-role','employee').expect(200);assert.equal(r.body.workplace,'동우');assert.equal(r.body.weeks[0].start,'2026-12-27');assert.equal(r.body.weeks[0].end,'2027-01-01');
  }finally{await db.close()}
 });
 
@@ -190,3 +190,23 @@ test('restoring a weekly duty cannot silently conflict with a daily transfer',as
   assert.equal(Number((await db.query("SELECT employee_id FROM weekly_shift_overrides WHERE work_date='2026-12-08'")).rows[0].employee_id),2);
  }finally{await db.close()}
 });
+
+test('admin registration status distinguishes saved states and preserves undecided exclusion',async()=>{const {db,app}=await setup();try{
+ await db.exec("INSERT INTO employees VALUES(4,'직원2','A004',true);INSERT INTO monthly_workplace_assignments(month,employee_id,workplace) VALUES('2026-12-01',1,'하림'),('2026-12-01',2,'싱그린'),('2026-12-01',4,'동우');INSERT INTO holiday_dates(holiday_date,label) VALUES('2026-12-05','토'),('2026-12-12','토');INSERT INTO holiday_preferences(holiday_id,employee_id,status,night_status) SELECT id,2,'available','unavailable' FROM holiday_dates WHERE holiday_date='2026-12-05';INSERT INTO attendance_registration_progress(month,employee_id,no_attendance) VALUES('2026-12-01',2,true);INSERT INTO employee_night_exclusions(employee_id,blocked) VALUES(4,true)");
+ await request(app).get('/api/registration-status?month=2026-12').set('x-test-role','employee').expect(403);
+ let r=await request(app).get('/api/registration-status?month=2026-12').expect(200),p=r.body.people.find(x=>Number(x.id)===2);assert.equal(p.attendance,'일정 없음');assert.equal(p.holiday,'일부 미등록');assert.equal(p.night,'대상 아님');assert.equal(r.body.pending_policy_count,1);assert.equal(r.body.people.find(x=>Number(x.id)===4).night,'대상 기준 미결정');
+ await request(app).put('/api/night-registration/target/2').set('x-test-role','employee').send({month:'2026-12',workplace:'동우'}).expect(403);
+ await request(app).put('/api/night-registration/target/2').send({month:'2026-12',workplace:'동우'}).expect(200);r=await request(app).get('/api/night-registration').query({month:'2026-12',employee_id:2}).expect(200);assert.equal(r.body.workplace,'동우');assert.equal(r.body.weeks[0].start,'2026-11-29');
+ await request(app).put('/api/night-registration').send({month:'2026-12',employee_id:2,week_start:'2026-11-29',unavailable:true}).expect(200);
+ r=await request(app).get('/api/registration-status?month=2026-12').expect(200);p=r.body.people.find(x=>Number(x.id)===2);assert.equal(p.night,'등록 완료');assert.equal(p.holiday,'일부 미등록');
+ await request(app).put('/api/night-registration/target/2').send({month:'2026-12',workplace:null}).expect(200);const selected=(await db.query("SELECT count(*)::int n FROM night_unavailable_weeks WHERE employee_id=2")).rows[0].n;assert.equal(selected,1);
+ r=await request(app).get('/api/registration-status?month=2027-01').expect(200);assert.equal(r.body.extra_targets.length,0);
+ }finally{await db.close()}});
+
+test('monthly extra night confirmations remain separated by basis',async()=>{const {db,app}=await setup();try{
+ await db.exec("INSERT INTO monthly_workplace_assignments(month,employee_id,workplace) VALUES('2026-12-01',2,'싱그린')");
+ await request(app).put('/api/night-registration/target/2').send({month:'2026-12',workplace:'동우'}).expect(200);await request(app).put('/api/night-registration').send({month:'2026-12',employee_id:2,confirm:true}).expect(200);
+ let r=await request(app).get('/api/night-registration').query({month:'2026-12',employee_id:2}).expect(200);assert.equal(r.body.confirmed,true);
+ await request(app).put('/api/night-registration/target/2').send({month:'2026-12',workplace:'하림'}).expect(200);r=await request(app).get('/api/night-registration').query({month:'2026-12',employee_id:2}).expect(200);assert.equal(r.body.confirmed,false);
+ await request(app).put('/api/night-registration/target/2').send({month:'2026-12',workplace:'동우'}).expect(200);r=await request(app).get('/api/night-registration').query({month:'2026-12',employee_id:2}).expect(200);assert.equal(r.body.confirmed,true);
+ }finally{await db.close()}});

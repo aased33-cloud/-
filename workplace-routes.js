@@ -1,6 +1,7 @@
 'use strict';
 const {seoulDate,validDate,months}=require('./rules');
 const {lockPeriods}=require('./period-locks');
+const {registrationStatus}=require('./registration-status');
 const WORKPLACES=['하림','싱그린','정다운','동우','앤에프','중앙축산'];
 const monthOK=m=>/^\d{4}-(0[1-9]|1[0-2])$/.test(m||'');
 function nightWeeks(month,workplace){
@@ -22,8 +23,10 @@ module.exports=function attachWorkplaces(app,pool,user,admin,wrap){
  async function nightContext(c,employeeId,month){
   const a=(await c.query('SELECT workplace FROM monthly_workplace_assignments WHERE month=$1::date AND employee_id=$2',[month+'-01',employeeId])).rows[0];
   const blocked=(await c.query('SELECT blocked FROM employee_night_exclusions WHERE employee_id=$1',[employeeId])).rows[0]?.blocked||false;
-  const workplace=a?.workplace?(a.workplace==='동우'||a.workplace==='앤에프'?'동우':'하림'):null;
-  return {workplace,blocked};
+  const legacyWorkplace=a?.workplace?(a.workplace==='동우'||a.workplace==='앤에프'?'동우':'하림'):null;
+  const extra=(await c.query('SELECT workplace,confirmed_harim,confirmed_dongwoo FROM monthly_night_registration_targets WHERE month=$1::date AND employee_id=$2 AND enabled=true',[month+'-01',employeeId])).rows[0];
+  const workplace=extra?.workplace||(['하림','동우'].includes(a?.workplace)?a.workplace:null);
+  return {workplace,blocked,baseWorkplace:a?.workplace||null,extraTarget:!!extra,extraConfirmed:!!(extra?.workplace==='하림'?extra.confirmed_harim:extra?.confirmed_dongwoo),legacyWorkplace};
  }
  const targetEmployee=async(req,res)=>{
   const raw=req.method==='GET'?req.query.employee_id:req.body?.employee_id;
@@ -34,6 +37,30 @@ module.exports=function attachWorkplaces(app,pool,user,admin,wrap){
   if(!(await pool.query('SELECT id FROM employees WHERE id=$1 AND active=true',[id])).rowCount){res.status(400).json({error:'활성 직원을 선택하세요.'});return null}
   return id;
  };
+ app.get('/api/registration-status',user,admin,wrap(async(req,res)=>{
+  const month=validateMonth(req,res);if(!month)return;const d=month+'-01';
+  const [staff,holidays,weeks,extra]=await Promise.all([
+   pool.query(`SELECT e.id,e.name,e.employee_no,w.workplace AS base,t.workplace AS extra_workplace,t.confirmed_harim,t.confirmed_dongwoo,COALESCE(x.blocked,false) AS blocked,COALESCE(p.no_attendance,false) AS no_attendance,COALESCE(p.night_confirmed,false) AS night_confirmed,COALESCE(att.total,0)::int AS attendance_count,COALESCE(hp.total,0)::int AS holiday_count FROM employees e LEFT JOIN (SELECT employee_id,count(*)::int AS total FROM attendance WHERE start_date < ($1::date+interval '1 month') AND end_date >= $1::date GROUP BY employee_id) att ON att.employee_id=e.id LEFT JOIN (SELECT p.employee_id,count(*)::int AS total FROM holiday_preferences p JOIN holiday_dates h ON h.id=p.holiday_id WHERE h.excluded=false AND h.holiday_date >= $1::date AND h.holiday_date < ($1::date+interval '1 month') GROUP BY p.employee_id) hp ON hp.employee_id=e.id LEFT JOIN monthly_workplace_assignments w ON w.employee_id=e.id AND w.month=$1::date LEFT JOIN monthly_night_registration_targets t ON t.employee_id=e.id AND t.month=$1::date AND t.enabled=true LEFT JOIN employee_night_exclusions x ON x.employee_id=e.id LEFT JOIN attendance_registration_progress p ON p.employee_id=e.id AND p.month=$1::date WHERE e.active=true ORDER BY e.name,e.employee_no`,[d]),
+   pool.query(`SELECT count(*)::int AS total FROM holiday_dates WHERE excluded=false AND holiday_date >= $1::date AND holiday_date < ($1::date+interval '1 month')`,[d]),
+   pool.query(`SELECT employee_id,workplace,week_start::text AS week_start FROM night_unavailable_weeks WHERE week_start >= ($1::date-interval '7 days') AND week_start < ($1::date+interval '1 month')`,[d]),
+   pool.query(`SELECT employee_id,workplace FROM monthly_night_registration_targets WHERE month=$1::date AND enabled=true`,[d])]);
+  let pendingPolicy=0;const people=staff.rows.map(p=>{const targetBasis=p.extra_workplace||(['하림','동우'].includes(p.base)?p.base:null),nightTarget=targetBasis?(p.blocked?null:true):false;
+   if(nightTarget===null)pendingPolicy++;
+   const legacy=p.base?(p.base==='동우'||p.base==='앤에프'?'동우':'하림'):null,oldConfirmed=!!p.night_confirmed&&(!p.extra_workplace||p.extra_workplace===legacy),extraConfirmed=p.extra_workplace==='하림'?p.confirmed_harim:p.extra_workplace==='동우'?p.confirmed_dongwoo:false;
+   const windowStarts=new Set(targetBasis?nightWeeks(month,targetBasis).map(w=>w.start):[]),unavailableWeekCount=weeks.rows.filter(w=>String(w.employee_id)===String(p.id)&&w.workplace===targetBasis&&windowStarts.has(w.week_start)).length;
+   return {id:p.id,name:p.name,employee_no:p.employee_no,base:p.base,night_basis:targetBasis,...registrationStatus({attendanceCount:p.attendance_count,noAttendance:p.no_attendance,holidayCount:holidays.rows[0].total,registeredHolidayCount:p.holiday_count,nightTarget,nightConfirmed:oldConfirmed||extraConfirmed,unavailableWeekCount})};
+  });res.json({month,people:people.filter(p=>p.incomplete),pending_policy_count:pendingPolicy,extra_targets:extra.rows});
+ }));
+ app.put('/api/night-registration/target/:employeeId',user,admin,wrap(async(req,res)=>{
+  const month=validateMonth(req,res);if(!month)return;const id=Number(req.params.employeeId),workplace=req.body.workplace;
+  if(!Number.isSafeInteger(id)||id<1||!(workplace===null||['하림','동우'].includes(workplace)))return res.status(400).json({error:'직원과 주간 기준을 확인하세요.'});
+  const c=await pool.connect();try{await c.query('BEGIN');await lockPeriods(c,[`attendance:${month}`]);if(!(await c.query('SELECT id FROM employees WHERE id=$1 AND active=true',[id])).rowCount){await c.query('ROLLBACK');return res.status(400).json({error:'활성 직원을 선택하세요.'})}
+   const old=(await c.query('SELECT workplace,enabled FROM monthly_night_registration_targets WHERE month=$1::date AND employee_id=$2 FOR UPDATE',[month+'-01',id])).rows[0];
+   if(workplace===null){if(old?.enabled)await c.query('UPDATE monthly_night_registration_targets SET enabled=false,updated_at=now() WHERE month=$1::date AND employee_id=$2',[month+'-01',id])}
+   else await c.query('INSERT INTO monthly_night_registration_targets(month,employee_id,workplace) VALUES($1::date,$2,$3) ON CONFLICT(month,employee_id) DO UPDATE SET workplace=EXCLUDED.workplace,enabled=true,updated_at=now()',[month+'-01',id,workplace]);
+   if((old?.enabled?old.workplace:null)!==workplace)await c.query('INSERT INTO audit_log(actor_id,action,record_id,before_data,after_data) VALUES($1,$2,$3,$4,$5)',[req.user.id,'야간 등록 대상 변경',id,JSON.stringify({month,workplace:old?.enabled?old.workplace:null}),JSON.stringify({month,workplace})]);await c.query('COMMIT');res.json({ok:true});
+  }catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}
+ }));
  app.get('/api/night-exclusions',user,admin,wrap(async(req,res)=>{const r=await pool.query('SELECT employee_id FROM employee_night_exclusions WHERE blocked=true');res.json(r.rows)}));
  app.get('/api/shift-restrictions',user,admin,wrap(async(req,res)=>{const r=await pool.query('SELECT employee_id,restriction FROM employee_shift_restrictions');res.json(r.rows)}));
  app.put('/api/shift-restrictions/:employeeId',user,admin,wrap(async(req,res)=>{
@@ -60,7 +87,7 @@ module.exports=function attachWorkplaces(app,pool,user,admin,wrap){
   const month=validateMonth(req,res);if(!month)return;const employeeId=await targetEmployee(req,res);if(employeeId===null)return;const context=await nightContext(pool,employeeId,month);
   if(!context.workplace||context.blocked)return res.json({month,...context,weeks:[],confirmed:false});
   const windows=nightWeeks(month,context.workplace),keys=windows.map(w=>w.start),selected=(await pool.query('SELECT week_start::text AS week_start FROM night_unavailable_weeks WHERE employee_id=$1 AND workplace=$2 AND week_start=ANY($3::date[])',[employeeId,context.workplace,keys])).rows;
-  const confirmed=(await pool.query('SELECT night_confirmed FROM attendance_registration_progress WHERE month=$1::date AND employee_id=$2',[month+'-01',employeeId])).rows[0]?.night_confirmed||false;
+  const prior=(await pool.query('SELECT night_confirmed FROM attendance_registration_progress WHERE month=$1::date AND employee_id=$2',[month+'-01',employeeId])).rows[0]?.night_confirmed||false;const confirmed=context.extraConfirmed||(!context.extraTarget||context.workplace===context.legacyWorkplace)&&prior;
   res.json({month,...context,confirmed,weeks:windows.map(w=>({...w,unavailable:selected.some(x=>x.week_start===w.start)}))});
  }));
  app.put('/api/night-registration',user,wrap(async(req,res)=>{
@@ -76,11 +103,13 @@ module.exports=function attachWorkplaces(app,pool,user,admin,wrap){
     if(unavailable)await c.query('INSERT INTO night_unavailable_weeks(employee_id,workplace,week_start) VALUES($1,$2,$3::date) ON CONFLICT DO NOTHING',[employeeId,ctx.workplace,week]);
     else await c.query('DELETE FROM night_unavailable_weeks WHERE employee_id=$1 AND workplace=$2 AND week_start=$3::date',[employeeId,ctx.workplace,week]);
     if(previous!==unavailable){
-     await c.query('UPDATE attendance_registration_progress SET night_confirmed=false,updated_at=now() WHERE employee_id=$1 AND month=ANY($2::date[])',[employeeId,affectedMonths.map(m=>m+'-01')]);
+     if(!ctx.extraTarget||ctx.workplace===ctx.legacyWorkplace)await c.query('UPDATE attendance_registration_progress SET night_confirmed=false,updated_at=now() WHERE employee_id=$1 AND month=ANY($2::date[])',[employeeId,affectedMonths.map(m=>m+'-01')]);
+     await c.query(`UPDATE monthly_night_registration_targets SET confirmed_harim=CASE WHEN $2='하림' THEN false ELSE confirmed_harim END,confirmed_dongwoo=CASE WHEN $2='동우' THEN false ELSE confirmed_dongwoo END,updated_at=now() WHERE employee_id=$1 AND month=ANY($3::date[])`,[employeeId,ctx.workplace,affectedMonths.map(m=>m+'-01')]);
      await c.query('INSERT INTO audit_log(actor_id,action,before_data,after_data) VALUES($1,$2,$3,$4)',[req.user.id,'야간 불가능 주간 변경',JSON.stringify({employee_id:employeeId,workplace:ctx.workplace,week_start:week,unavailable:previous}),JSON.stringify({employee_id:employeeId,workplace:ctx.workplace,week_start:week,unavailable})]);
     }
    }
-   await c.query('INSERT INTO attendance_registration_progress(month,employee_id,night_confirmed) VALUES($1::date,$2,$3) ON CONFLICT(month,employee_id) DO UPDATE SET night_confirmed=EXCLUDED.night_confirmed,updated_at=now()',[month+'-01',employeeId,confirm]);
+   if(!ctx.extraTarget||ctx.workplace===ctx.legacyWorkplace)await c.query('INSERT INTO attendance_registration_progress(month,employee_id,night_confirmed) VALUES($1::date,$2,$3) ON CONFLICT(month,employee_id) DO UPDATE SET night_confirmed=EXCLUDED.night_confirmed,updated_at=now()',[month+'-01',employeeId,confirm]);
+   if(ctx.extraTarget)await c.query(`UPDATE monthly_night_registration_targets SET confirmed_harim=CASE WHEN $4='하림' THEN $3 ELSE confirmed_harim END,confirmed_dongwoo=CASE WHEN $4='동우' THEN $3 ELSE confirmed_dongwoo END,updated_at=now() WHERE month=$1::date AND employee_id=$2`,[month+'-01',employeeId,confirm,ctx.workplace]);
    if(confirm&&Number(employeeId)!==Number(req.user.id))await c.query('INSERT INTO audit_log(actor_id,action,record_id,after_data) VALUES($1,$2,$3,$4)',[req.user.id,'야간 주간 확인',employeeId,JSON.stringify({month,employee_id:employeeId})]);
    await c.query('COMMIT');res.json({ok:true});
   }catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}

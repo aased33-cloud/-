@@ -247,3 +247,10 @@ test('weekday night swap allows an otherwise eligible worker with an outing',asy
  await request(app).post('/api/workplace-support/swap').send({date:'2026-12-07',employee_id:1,other_employee_id:2}).expect(200);
  assert.equal(Number((await db.query("SELECT employee_id FROM weekly_shift_overrides WHERE work_date='2026-12-07' AND workplace='동우' AND shift='야간'")).rows[0].employee_id),1);
  }finally{await db.close()}});
+
+test('unregistered dates do not become eligible from the displayed night default',async()=>{const {db,app}=await setup();try{
+ await db.exec("DELETE FROM holiday_preferences WHERE employee_id=1 AND holiday_id=(SELECT id FROM holiday_dates WHERE holiday_date='2026-12-05')");
+ const warning=await request(app).post('/api/holiday-plan/auto').send({month:'2026-12'}).expect(409);assert.match(warning.body.warning,/미등록/);
+ await request(app).post('/api/holiday-plan/auto').send({month:'2026-12',confirm_missing:true}).expect(200);
+ const rows=(await db.query("SELECT employee_id FROM holiday_plan_assignments WHERE work_date='2026-12-05' AND employee_id=1")).rows;assert.equal(rows.length,0);
+ }finally{await db.close()}});
