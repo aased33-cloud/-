@@ -240,3 +240,20 @@ input.plan-slot{width:100%;min-width:0;text-align:center;font:inherit;background
  .workplace-card-people .workplace-member small{font-size:10px;line-height:1.2;padding:2px 3px;white-space:nowrap}
  .workplace-card-people .workplace-empty{grid-column:1/-1}
 }
+
+/* 등록된 휴일은 각 날짜 칸에 얇은 분홍 테두리로 표시 */
+.holiday-calendar-legend{display:flex;align-items:center;gap:7px;margin:16px 0 8px;color:#526b82;font-size:13px;line-height:1.4}
+.holiday-calendar-legend>span{width:13px;height:13px;border:1px solid #f2117c;border-radius:2px;flex:none}
+.holiday-calendar-weekdays,.holiday-availability-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.holiday-calendar-weekdays{background:#e7f2fc;border:1px solid #d7e4ef;border-bottom:0;border-radius:8px 8px 0 0;text-align:center;font-weight:700;color:#324b60}
+.holiday-calendar-weekdays span{padding:8px 0;font-size:12px}
+.holiday-calendar-weekdays span:first-child{color:#bd3d4d}.holiday-calendar-weekdays span:last-child{color:#1767bf}
+.holiday-availability-calendar{border-top:1px solid #d7e4ef;border-left:1px solid #d7e4ef;border-radius:0 0 8px 8px;overflow:hidden}
+.holiday-calendar-cell{appearance:none;display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;min-height:76px;padding:7px;background:#fff;color:#273b50;border:0;border-right:1px solid #d7e4ef;border-bottom:1px solid #d7e4ef;text-align:left;font:inherit}
+.holiday-calendar-cell.is-outside{background:#f7f9fb}.holiday-calendar-number{font-size:13px;font-weight:700}
+.holiday-calendar-holiday{cursor:pointer;box-shadow:inset 0 0 0 1px #f2117c}
+.holiday-calendar-holiday.is-selected{background:#dcefff;box-shadow:inset 0 0 0 1px #f2117c}
+.holiday-calendar-holiday:focus-visible{outline:2px solid #0756a2;outline-offset:-4px}
+.holiday-calendar-status{display:inline-block;max-width:100%;padding:3px 5px;border-radius:8px;font-size:11px;font-weight:700;line-height:1.2;overflow-wrap:anywhere;background:#e8edf2;color:#4d5d6d}
+.holiday-calendar-status.available{background:#d9f3d2;color:#26592a}.holiday-calendar-status.unavailable{background:#fde2e1;color:#92343b}
+@media(max-width:760px){.holiday-calendar-cell{min-height:63px;padding:5px 2px;gap:4px}.holiday-calendar-number{font-size:12px}.holiday-calendar-status{padding:3px 2px;font-size:10px}.holiday-calendar-weekdays span{padding:6px 0}.holiday-calendar-legend{font-size:12px}}
