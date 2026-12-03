@@ -44,12 +44,11 @@ module.exports=function attachWorkplaces(app,pool,user,admin,wrap){
    pool.query(`SELECT count(*)::int AS total FROM holiday_dates WHERE excluded=false AND holiday_date >= $1::date AND holiday_date < ($1::date+interval '1 month')`,[d]),
    pool.query(`SELECT employee_id,workplace,week_start::text AS week_start FROM night_unavailable_weeks WHERE week_start >= ($1::date-interval '7 days') AND week_start < ($1::date+interval '1 month')`,[d]),
    pool.query(`SELECT employee_id,workplace FROM monthly_night_registration_targets WHERE month=$1::date AND enabled=true`,[d])]);
-  let pendingPolicy=0;const people=staff.rows.map(p=>{const targetBasis=p.extra_workplace||(['하림','동우'].includes(p.base)?p.base:null),nightTarget=targetBasis?(p.blocked?null:true):false;
-   if(nightTarget===null)pendingPolicy++;
+  const people=staff.rows.map(p=>{const targetBasis=p.extra_workplace||(['하림','동우'].includes(p.base)?p.base:null),nightTarget=!!targetBasis&&!p.blocked;
    const legacy=p.base?(p.base==='동우'||p.base==='앤에프'?'동우':'하림'):null,oldConfirmed=!!p.night_confirmed&&(!p.extra_workplace||p.extra_workplace===legacy),extraConfirmed=p.extra_workplace==='하림'?p.confirmed_harim:p.extra_workplace==='동우'?p.confirmed_dongwoo:false;
    const windowStarts=new Set(targetBasis?nightWeeks(month,targetBasis).map(w=>w.start):[]),unavailableWeekCount=weeks.rows.filter(w=>String(w.employee_id)===String(p.id)&&w.workplace===targetBasis&&windowStarts.has(w.week_start)).length;
-   return {id:p.id,name:p.name,employee_no:p.employee_no,base:p.base,night_basis:targetBasis,...registrationStatus({attendanceCount:p.attendance_count,noAttendance:p.no_attendance,holidayCount:holidays.rows[0].total,registeredHolidayCount:p.holiday_count,nightTarget,nightConfirmed:oldConfirmed||extraConfirmed,unavailableWeekCount})};
-  });res.json({month,people:people.filter(p=>p.incomplete),pending_policy_count:pendingPolicy,extra_targets:extra.rows});
+   return {id:p.id,name:p.name,employee_no:p.employee_no,base:p.base,night_basis:nightTarget?targetBasis:null,...registrationStatus({attendanceCount:p.attendance_count,noAttendance:p.no_attendance,holidayCount:holidays.rows[0].total,registeredHolidayCount:p.holiday_count,nightTarget,nightConfirmed:oldConfirmed||extraConfirmed,unavailableWeekCount})};
+  });res.json({month,people:people.filter(p=>p.incomplete),pending_policy_count:0,extra_targets:extra.rows});
  }));
  app.put('/api/night-registration/target/:employeeId',user,admin,wrap(async(req,res)=>{
   const month=validateMonth(req,res);if(!month)return;const id=Number(req.params.employeeId),workplace=req.body.workplace;
