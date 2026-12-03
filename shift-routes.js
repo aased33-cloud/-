@@ -72,7 +72,7 @@ module.exports=function attachShifts(app,pool,user,admin,wrap){
    if(String(old??'')===String(id??'')){await c.query('COMMIT');return res.json({ok:true,unchanged:true})}
    if(id===null){const hasOverrides=await c.query('SELECT 1 FROM weekly_shift_overrides WHERE workplace=$1 AND shift=$2 AND week_start=$3::date AND slot=$4 LIMIT 1',[q.workplace,q.shift,q.start,slot]);if(hasOverrides.rowCount){await c.query('ROLLBACK');return res.status(409).json({error:'날짜별 대체를 먼저 기본 담당으로 되돌린 뒤 주 담당자를 해제하세요.'})}await c.query('DELETE FROM weekly_shift_assignments WHERE workplace=$1 AND shift=$2 AND week_start=$3::date AND slot=$4',[q.workplace,q.shift,q.start,slot]);}
    else await c.query('INSERT INTO weekly_shift_assignments(workplace,shift,week_start,slot,employee_id) VALUES($1,$2,$3::date,$4,$5) ON CONFLICT(workplace,shift,week_start,slot) DO UPDATE SET employee_id=EXCLUDED.employee_id,updated_at=now()',[q.workplace,q.shift,q.start,slot,id]);
-   await c.query('INSERT INTO audit_log(actor_id,action,before_data,after_data) VALUES($1,$2,$3,$4)',[req.user.id,'주별 담당자 변경',JSON.stringify({workplace:q.workplace,shift:q.shift,week_start:q.start,slot,employee_id:old}),JSON.stringify({workplace:q.workplace,shift:q.shift,week_start:q.start,slot,employee_id:id})]);
+
    await c.query('COMMIT');res.json({ok:true});
   }catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}
  }));
@@ -82,7 +82,7 @@ module.exports=function attachShifts(app,pool,user,admin,wrap){
    const before=(await c.query('SELECT slot FROM dongwoo_friday_time WHERE week_start=$1::date',[q.start])).rows[0]?.slot??null;
    if(slot!==null&&!(await c.query("SELECT 1 FROM weekly_shift_assignments WHERE workplace='동우' AND shift='야간' AND week_start=$1::date AND slot=$2",[q.start,slot])).rowCount){await c.query('ROLLBACK');return res.status(409).json({error:'먼저 해당 야간 담당자를 지정하세요.'})}
    if(slot===null)await c.query('DELETE FROM dongwoo_friday_time WHERE week_start=$1::date',[q.start]);else await c.query('INSERT INTO dongwoo_friday_time(week_start,slot) VALUES($1::date,$2) ON CONFLICT(week_start) DO UPDATE SET slot=EXCLUDED.slot,updated_at=now()',[q.start,slot]);
-   await c.query('INSERT INTO audit_log(actor_id,action,before_data,after_data) VALUES($1,$2,$3,$4)',[req.user.id,'동우 금요일 야간 시간 변경',JSON.stringify({week_start:q.start,slot:before}),JSON.stringify({week_start:q.start,slot})]);await c.query('COMMIT');res.json({ok:true});
+   await c.query('COMMIT');res.json({ok:true});
   }catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}
  }));
  app.put('/api/weekly-shift/override',user,admin,wrap(async(req,res)=>{
@@ -114,7 +114,7 @@ module.exports=function attachShifts(app,pool,user,admin,wrap){
    if(resetToDefault)await c.query('DELETE FROM weekly_shift_overrides WHERE workplace=$1 AND shift=$2 AND week_start=$3::date AND slot=$4 AND work_date=$5::date',[q.workplace,q.shift,q.start,slot,day]);
    else await c.query('INSERT INTO weekly_shift_overrides(workplace,shift,week_start,slot,work_date,employee_id) VALUES($1,$2,$3::date,$4,$5::date,$6) ON CONFLICT(workplace,shift,week_start,slot,work_date) DO UPDATE SET employee_id=EXCLUDED.employee_id,updated_at=now()',[q.workplace,q.shift,q.start,slot,day,id]);
    if(clearSupport!==null&&Number(previousEffective)!==Number(resetToDefault?parent.employee_id:id))await c.query('DELETE FROM daily_workplace_support WHERE work_date=$1::date AND employee_id=$2 AND workplace=$3',[day,clearSupport,q.workplace]);
-   await c.query('INSERT INTO audit_log(actor_id,action,before_data,after_data) VALUES($1,$2,$3,$4)',[req.user.id,'날짜별 대체 변경',JSON.stringify({workplace:q.workplace,shift:q.shift,week_start:q.start,slot,work_date:day,override:old?{employee_id:old.employee_id}:null}),JSON.stringify({workplace:q.workplace,shift:q.shift,week_start:q.start,slot,work_date:day,override:resetToDefault?null:{employee_id:id}})]);
+
    await c.query('COMMIT');res.json({ok:true});
   }catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}
  }));

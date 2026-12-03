@@ -32,7 +32,7 @@ test('month assignments copy only empty active employees and preserve older mont
   await request(app).put('/api/workplaces/2').send({month:'2026-12',workplace:'잘못된 작업장'}).expect(400);
   await request(app).get('/api/workplaces?month=2026-12').set('x-test-role','employee').expect(403);
   const own=await request(app).get('/api/my-workplace?month=2026-12').set('x-test-role','employee').expect(200);assert.equal(own.body.workplace,'동우');
-  assert.equal((await db.query('SELECT count(*)::int AS n FROM audit_log')).rows[0].n,3);
+  assert.equal((await db.query('SELECT count(*)::int AS n FROM audit_log')).rows[0].n,0);
  }finally{await db.close()}
 });
 
@@ -142,7 +142,7 @@ test('bulk workplace assignment is atomic, rejects already assigned employees an
   await request(app).put('/api/workplaces/2').send({month:'2026-12',workplace:null,expected_workplace:'하림'}).expect(200);
   await request(app).post('/api/workplaces/bulk').send({month:'2026-12',workplace:'동우',employee_ids:[2,4]}).expect(200);
   r=await request(app).get('/api/workplaces?month=2026-12').expect(200);assert.equal(r.body.assignments.find(x=>Number(x.employee_id)===2).workplace,'동우');assert.equal(r.body.assignments.length,3);
-  const audit=await db.query("SELECT count(*)::int AS n FROM audit_log WHERE action='작업장 일괄 배치'");assert.equal(audit.rows[0].n,2);
+  assert.equal((await db.query('SELECT count(*)::int AS n FROM audit_log')).rows[0].n,0);
  }finally{await db.close()}
 });
 
@@ -158,7 +158,7 @@ test('administrators can manage another employee registration while employees re
   r=await request(app).get('/api/night-registration').query({month:'2027-01',employee_id:2}).expect(200);assert.equal(r.body.weeks.find(w=>w.start==='2026-12-27').unavailable,true);
   await request(app).put('/api/night-registration').send({month:'2026-12',employee_id:2,confirm:true}).expect(200);
   r=await request(app).get('/api/night-registration').query({month:'2026-12',employee_id:2}).expect(200);assert.equal(r.body.confirmed,true);
-  const audit=(await db.query("SELECT actor_id,after_data FROM audit_log WHERE action='야간 불가능 주간 변경'")).rows[0];assert.equal(Number(audit.actor_id),1);assert.equal(Number(audit.after_data.employee_id),2);
+  assert.equal((await db.query('SELECT count(*)::int AS n FROM audit_log')).rows[0].n,0);
   for(const path of ['/api/night-registration','/api/registration-attendance','/api/my-workplace'])await request(app).get(path).query({month:'2026-12',employee_id:1}).set('x-test-role','employee').expect(403);
   await request(app).put('/api/night-registration').set('x-test-role','employee').send({month:'2026-12',employee_id:1,week_start:'2026-11-30',unavailable:true}).expect(403);
   await request(app).put('/api/registration-attendance/none').set('x-test-role','employee').send({month:'2026-12',employee_id:1}).expect(403);
