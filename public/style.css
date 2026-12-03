@@ -204,3 +204,17 @@ input.plan-slot{width:100%;min-width:0;text-align:center;font:inherit;background
  .registration-status-table th,.registration-status-table td{padding:7px 2px}
  .registration-status-value{padding:4px 3px;font-size:11px}
 }
+
+/* 모바일 달력: 근태 종류별 기록 건수. 공백 인원 강조는 별도 유지. */
+.mobile-type-counts{display:none}
+@media(max-width:760px){
+ .calendar .day .event,.calendar .day .more{display:none}
+ .calendar .mobile-type-counts{display:flex;flex-wrap:wrap;align-content:flex-start;gap:2px 3px;min-width:0;margin-top:2px}
+ .calendar .mobile-type-count{display:inline-flex;align-items:center;gap:2px;min-height:16px;max-width:100%;font-size:10px;line-height:1.2;font-weight:700;color:#26384d;white-space:nowrap}
+ .calendar .mobile-type-count .dot{display:inline-block;flex:none;width:7px;height:7px;margin:0}
+ .calendar .day{overflow:visible}
+ .calendar-card .legend{gap:5px 9px;margin-bottom:10px}
+ .calendar-card .legend span{font-size:11px}
+}
+.calendar-mobile-help{display:none}
+@media(max-width:760px){.calendar-mobile-help{display:block;margin:2px 0 6px;color:#536b80;font-size:11px;line-height:1.4}}
