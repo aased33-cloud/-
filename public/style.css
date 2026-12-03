@@ -139,3 +139,18 @@ input.plan-slot{width:100%;min-width:0;text-align:center;font:inherit;background
 @media(max-width:760px){.holiday-compact-row{gap:6px}.holiday-compact-row strong{min-width:0;flex:1 1 140px}.holiday-compact-row select{min-width:108px}.holiday-save-feedback{flex-basis:100%}.holiday-night-settings summary span{display:inline-block}}
 .registration-status-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.registration-status-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px}.registration-status-card{padding:12px;border:1px solid #dbe8f3;border-radius:10px}.registration-status-card h3{margin:0 0 9px}.registration-status-card h3 small,.registration-status-card dd small{font-size:12px;color:#71859b;font-weight:400}.registration-status-card dl{margin:0}.registration-status-card dl div{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid #eef3f7}.registration-status-card dd{margin:0;text-align:right;font-weight:600}
 @media(max-width:760px){.registration-status-heading .button{min-height:42px}.registration-status-card{padding:10px}.registration-status-card dl div{font-size:13px}}
+/* 휴일 등록: 한 날짜를 한 줄로 선택 */
+.holiday-night-intro{font-weight:700;color:#284e73;line-height:1.45;margin:10px 0}
+.holiday-date-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:7px 0}
+.holiday-date-row .holiday-date{flex:1 1 120px;min-width:0;display:flex;align-items:center;gap:4px}
+.holiday-date-row .holiday-date strong{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.holiday-date-row .holiday-date small{flex:none;color:#788a9c;font-size:11px;white-space:nowrap}
+.holiday-choice{display:inline-flex;flex:none;border:1px solid #c7d8ea;border-radius:8px;overflow:hidden}
+.holiday-choice-button{min-width:48px;min-height:42px;padding:7px 9px;border:0;background:#fff;color:#38516c;font:inherit;font-size:13px}
+.holiday-choice-button+button{border-left:1px solid #c7d8ea}
+.holiday-choice-button.is-available{background:#1767bf;color:#fff;font-weight:700}
+.holiday-choice-button.is-unavailable{background:#b34450;color:#fff;font-weight:700}
+.holiday-choice-button:disabled{opacity:.55;cursor:not-allowed}
+.holiday-choice-button:focus-visible{position:relative;outline:2px solid #203e79;outline-offset:-3px}
+.holiday-save-feedback:empty{display:none}.holiday-save-feedback.is-error{color:#b02a37}
+@media(max-width:760px){.holiday-date-row{gap:4px}.holiday-date-row .holiday-date{flex:1 1 122px}.holiday-date-row .holiday-date strong{font-size:12px}.holiday-choice-button{min-width:46px;min-height:42px;padding:6px}.holiday-date-row .holiday-save-feedback{flex:0 1 auto;font-size:11px}.holiday-date-row .holiday-save-feedback.is-error{flex-basis:100%}}
