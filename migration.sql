@@ -195,3 +195,14 @@ CREATE TABLE IF NOT EXISTS monthly_night_registration_targets (
 );
 ALTER TABLE monthly_night_registration_targets ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE monthly_night_registration_targets FROM PUBLIC,anon,authenticated;
+
+-- 관리자가 선택되어 수신하는 마감 후 근태 변경 알림
+CREATE TABLE IF NOT EXISTS attendance_notifications (
+ id bigserial PRIMARY KEY, recipient_id bigint NOT NULL REFERENCES employees(id) ON DELETE RESTRICT,
+ actor_id bigint NOT NULL REFERENCES employees(id) ON DELETE RESTRICT,
+ action text NOT NULL CHECK(action IN ('create','update','delete')),
+ before_data jsonb, after_data jsonb, created_at timestamptz NOT NULL DEFAULT now(), read_at timestamptz
+);
+CREATE INDEX IF NOT EXISTS attendance_notifications_recipient_idx ON attendance_notifications(recipient_id,created_at DESC);
+ALTER TABLE attendance_notifications ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE attendance_notifications FROM PUBLIC,anon,authenticated;

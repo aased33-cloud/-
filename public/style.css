@@ -165,3 +165,6 @@ input.plan-slot{width:100%;min-width:0;text-align:center;font:inherit;background
 /* 작업장색은 유지하고 야간 행에는 옅은 남색을 겹칩니다. */
 .roster-week-table tbody tr.roster-night>td:not(.roster-outside),.roster-week-table tbody tr.roster-night>.roster-time{background-image:linear-gradient(rgba(31,69,124,.13),rgba(31,69,124,.13))}
 .roster-dot-night{background:#9eafca}
+
+.notification-list {max-height:min(60vh,36rem);overflow-y:auto;display:grid;gap:.5rem}.notification-list article {margin:0;background:#edf7ff;border-color:#c8e5f7}.notification-list article p {margin:.4rem 0;overflow-wrap:anywhere}#notification-bell {white-space:nowrap;min-width:44px;min-height:40px}
+.notification-list article,#event-notify .notice,#delete-notify .notice {background:#edf7ff;border-color:#c8e5f7;color:#193a60}
