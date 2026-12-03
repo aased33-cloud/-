@@ -168,3 +168,39 @@ input.plan-slot{width:100%;min-width:0;text-align:center;font:inherit;background
 
 .notification-list {max-height:min(60vh,36rem);overflow-y:auto;display:grid;gap:.5rem}.notification-list article {margin:0;background:#edf7ff;border-color:#c8e5f7}.notification-list article p {margin:.4rem 0;overflow-wrap:anywhere}#notification-bell {white-space:nowrap;min-width:44px;min-height:40px}
 .notification-list article,#event-notify .notice,#delete-notify .notice {background:#edf7ff;border-color:#c8e5f7;color:#193a60}
+
+/* 시안의 하늘색 계열과 읽기 쉬운 요약 표 */
+.top{background:#e4f2fe;border-bottom-color:#cce2f4}
+.nav-group-items{border-color:#cfe1f1}
+.registration-steps{display:flex;flex-wrap:wrap;gap:6px}
+.registration-steps .button{flex:1 1 auto;text-align:center;background:#eef5fb;border-color:#d8e7f3;color:#39536c}
+.registration-steps .button.primary{background:#1767bf;border-color:#1767bf;color:#fff}
+.registration-confirmation{background:#e4f3ff;border-color:#cae5f8;color:#174d7d}
+.registration-confirmation strong{font-size:15px;color:#075aa9}
+.registration-status-heading{padding:12px;border-radius:9px;background:#e1f1ff;margin-bottom:12px;color:#104f8f}
+.registration-status-table-wrap{overflow-x:auto;border:1px solid #d4e3f0;border-radius:9px}
+.registration-status-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px}
+.registration-status-table th,.registration-status-table td{border:1px solid #e0ebf3;padding:9px 5px;text-align:center;overflow-wrap:anywhere}
+.registration-status-table thead th{background:#e0f0ff;color:#193a60}
+.registration-status-table tbody th{font-weight:700}
+.registration-status-table small{display:block;color:#72869a;font-size:10px;font-weight:400}
+.registration-status-value{display:inline-block;border-radius:999px;padding:4px 8px;background:#edf2f6;color:#526478;font-weight:600}
+.registration-status-value[data-status="등록 완료"],.registration-status-value[data-status="일정 없음"]{background:#d9edff;color:#115a9b}
+.registration-status-value[data-status="미등록"],.registration-status-value[data-status="일부 미등록"],.registration-status-value[data-status="미확인"]{background:#fff0df;color:#9b500d}
+.holiday-registration .holiday-night-intro{padding:10px 12px;border-radius:8px;background:#e5f4ff;color:#134b80;font-weight:700}
+.holiday-registration #holiday-all{background:#1767bf;border-color:#1767bf;color:#fff}
+.holiday-registration .holiday-choice-button.is-unavailable{background:#164c83;color:#fff}
+.holiday-registration .holiday-night-settings{background:#f8fbff}
+.weekly-calendar-head{background:#e1effb}
+.notification-list article{border-radius:8px}
+@media(max-width:760px){
+ .top-right .nav.is-open{background:#f5faff}
+ .nav-mobile-label{color:#164b7d;background:#e0f0ff;border-radius:7px;padding:10px;margin:5px 0}
+ .registration-steps{flex-wrap:nowrap;gap:4px}
+ .registration-steps .button{flex:1 1 0;min-width:0;padding:6px 3px;font-size:11px}
+ .registration-actions>button{flex:1 1 auto}
+ .registration-status-heading{padding:9px}
+ .registration-status-table{font-size:11px}
+ .registration-status-table th,.registration-status-table td{padding:7px 2px}
+ .registration-status-value{padding:4px 3px;font-size:11px}
+}
