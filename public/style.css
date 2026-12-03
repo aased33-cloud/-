@@ -231,3 +231,12 @@ input.plan-slot{width:100%;min-width:0;text-align:center;font:inherit;background
 .holiday-registration .holiday-night-settings[open] ~ #holiday-day-section{display:none}
 .holiday-registration .holiday-compact-row{background:#fff;padding:8px 10px}
 @media(max-width:760px){.holiday-registration #holiday-all{width:100%}.holiday-registration .holiday-night-settings summary{flex-wrap:wrap}.holiday-registration .holiday-list-heading{margin-top:10px}}
+
+/* 모바일 작업장 이름을 사번 순으로 가지런히 배치 */
+@media(max-width:760px){
+ .workplace-card-people{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;align-items:stretch}
+ .workplace-card-people .workplace-member{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;width:100%;min-width:0;min-height:44px;padding:5px 2px;text-align:center;font-size:12px;line-height:1.25;overflow-wrap:anywhere;word-break:keep-all}
+ .workplace-card-people .workplace-member>span{max-width:100%;overflow-wrap:anywhere}
+ .workplace-card-people .workplace-member small{font-size:10px;line-height:1.2;padding:2px 3px;white-space:nowrap}
+ .workplace-card-people .workplace-empty{grid-column:1/-1}
+}
