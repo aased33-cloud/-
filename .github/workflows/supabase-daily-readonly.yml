@@ -2,8 +2,8 @@ name: Supabase daily read-only query
 
 on:
   schedule:
-    # 00:00 UTC = 09:00 Asia/Seoul, every day.
-    - cron: '0 0 * * *'
+    # 03:17 UTC = 12:17 Asia/Seoul, every day.
+    - cron: '17 3 * * *'
   workflow_dispatch:
 
 permissions: {}
@@ -35,7 +35,7 @@ jobs:
               sys.exit('Missing scoped personal access token; do not use a legacy or service-role key.')
 
           endpoint = 'https://api.supabase.com/v1/projects/' + match.group(1) + '/database/query/read-only'
-          payload = json.dumps({'query': 'SELECT 1 AS probe FROM public.employees LIMIT 1'}).encode('utf-8')
+          payload = json.dumps({'query': 'SELECT 1 AS probe FROM public.employees LIMIT 1', 'disable_statement_timeout': False}).encode('utf-8')
           request = urllib.request.Request(endpoint, data=payload, method='POST', headers={
               'Authorization': 'Bearer ' + token,
               'Content-Type': 'application/json',
