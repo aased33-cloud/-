@@ -1,0 +1,66 @@
+name: Supabase daily read-only query
+
+on:
+  schedule:
+    # 00:00 UTC = 09:00 Asia/Seoul, every day.
+    - cron: '0 0 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  query:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Run a read-only database query
+        env:
+          SUPABASE_PROJECT_URL: ${{ secrets.SUPABASE_PROJECT_URL }}
+          SUPABASE_DATABASE_READ_TOKEN: ${{ secrets.SUPABASE_DATABASE_READ_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          import sys
+          import urllib.error
+          import urllib.request
+
+          project_url = os.environ.get('SUPABASE_PROJECT_URL', '').strip()
+          token = os.environ.get('SUPABASE_DATABASE_READ_TOKEN', '').strip()
+          match = re.fullmatch(r'https://([a-z]{20})\.supabase\.co/?', project_url)
+          if not match:
+              sys.exit('Invalid or missing SUPABASE_PROJECT_URL secret.')
+          if not token.startswith('sbp_fc'):
+              sys.exit('Missing scoped personal access token; do not use a legacy or service-role key.')
+
+          endpoint = 'https://api.supabase.com/v1/projects/' + match.group(1) + '/database/query/read-only'
+          payload = json.dumps({'query': 'SELECT 1 AS probe FROM public.employees LIMIT 1'}).encode('utf-8')
+          request = urllib.request.Request(endpoint, data=payload, method='POST', headers={
+              'Authorization': 'Bearer ' + token,
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+          })
+          try:
+              with urllib.request.urlopen(request, timeout=30) as response:
+                  status = response.status
+                  data = json.loads(response.read())
+          except urllib.error.HTTPError as exc:
+              guidance = {
+                  400: 'Check the read-only SQL and API request.',
+                  401: 'Check the token and its expiry.',
+                  403: 'Check that the token has Database read access to this project.',
+                  404: 'Check the project URL and endpoint.',
+                  429: 'The API rate limit was reached.',
+              }.get(exc.code, 'Check Supabase service status or the API documentation.')
+              sys.exit(f'Supabase request failed: HTTP {exc.code}. {guidance}')
+          except (urllib.error.URLError, TimeoutError, OSError):
+              sys.exit('Supabase request failed: network or timeout error.')
+          except (UnicodeDecodeError, json.JSONDecodeError):
+              sys.exit('Supabase request failed: response was not valid JSON.')
+
+          rows = data if isinstance(data, list) else data.get('result') if isinstance(data, dict) else None
+          if not isinstance(rows, list) or any(not isinstance(row, dict) or row.get('probe') != 1 for row in rows):
+              sys.exit('Supabase request failed: unexpected query response.')
+          print(f'Read-only SELECT completed (HTTP {status}; rows returned: {len(rows)}).')
+          PY
