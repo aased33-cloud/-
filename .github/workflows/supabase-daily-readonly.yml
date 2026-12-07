@@ -41,8 +41,13 @@ jobs:
               'Content-Type': 'application/json',
               'Accept': 'application/json',
           })
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  return None
+
           try:
-              with urllib.request.urlopen(request, timeout=30) as response:
+              opener = urllib.request.build_opener(NoRedirect())
+              with opener.open(request, timeout=30) as response:
                   status = response.status
                   data = json.loads(response.read())
           except urllib.error.HTTPError as exc:
