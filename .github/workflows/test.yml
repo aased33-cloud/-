@@ -29,3 +29,6 @@ jobs:
 
       - name: Run tests
         run: npm test
+
+      - name: Test Supabase read-only workflow
+        run: python3 -m unittest discover -s .github/tests -p 'test_*.py'
