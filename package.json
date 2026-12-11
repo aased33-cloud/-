@@ -8,6 +8,7 @@
     "test": "node --test"
   },
   "dependencies": {
+    "@netlify/server": "^0.2.1",
     "bcryptjs": "^3.0.2",
     "connect-pg-simple": "^10.0.0",
     "exceljs": "^4.4.0",
