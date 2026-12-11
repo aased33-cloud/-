@@ -1,6 +1,6 @@
 'use strict';
 const ExcelJS=require('exceljs'),JSZip=require('jszip'),path=require('node:path');
-const template=path.join(__dirname,'templates','blank-roster.xlsx');
+const template=process.env.NETLIFY_ROSTER_TEMPLATE||path.join(__dirname,'templates','blank-roster.xlsx');
 const {shiftRows,compose,color}=require('./public/roster-layout');
 const textColors={normal:'FF20242E',leave:'FF1756B2',support:'FFC00069'};
 function setEntries(cell,entries){
