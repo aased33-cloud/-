@@ -2,7 +2,9 @@
 const express=require('express'),session=require('express-session'),helmet=require('helmet'),rateLimit=require('express-rate-limit'),bcrypt=require('bcryptjs'),{Pool}=require('pg'),fs=require('fs'),path=require('path');
 const R=require('./rules');
 const {keys:periodKeys,lockPeriods}=require('./period-locks');
-const app=express();const pool=process.env.DATABASE_URL?new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.PGSSL==='disable'?false:{rejectUnauthorized:true}}):null;
+const app=express();const netlify=process.env.NETLIFY_AUTH_PROTECTION==='1';
+const appDbConfig=netlify?require('./netlify-supabase-config')(process.env.DATABASE_URL,process.env.SUPABASE_DB_CA):(process.env.DATABASE_URL?{connectionString:process.env.DATABASE_URL,ssl:process.env.PGSSL==='disable'?false:{rejectUnauthorized:true}}:null);
+const pool=appDbConfig?new Pool(appDbConfig):null;
 app.set('trust proxy',1);app.use(helmet({contentSecurityPolicy:{directives:{defaultSrc:["'self'"],scriptSrc:["'self'"],styleSrc:["'self'"],connectSrc:["'self'"]}}}));app.use(express.json({limit:'32kb'}));
 if(pool&&process.env.SESSION_SECRET){const Store=require('connect-pg-simple')(session);app.use(session({store:new Store({pool,...(process.env.NETLIFY_AUTH_PROTECTION==='1'?{pruneSessionInterval:false}:{})}),secret:process.env.SESSION_SECRET,resave:false,saveUninitialized:false,cookie:{httpOnly:true,sameSite:'lax',secure:process.env.NODE_ENV==='production',maxAge:8*60*60*1000}}));}else app.use((req,res,next)=>{if(req.path.startsWith('/api/')&&req.path!=='/api/status')return res.status(503).json({error:'데이터베이스가 연결되지 않았습니다. 관리자에게 문의하세요.'});next()});
 const authLimit=rateLimit({windowMs:15*60*1000,limit:15,standardHeaders:true,legacyHeaders:false,message:{error:'시도가 너무 많습니다. 잠시 후 다시 시도하세요.'}});
