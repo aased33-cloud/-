@@ -10,6 +10,6 @@ module.exports=function netlifySupabaseConfig(connectionString,certificate){
  for(const key of ['ssl','sslmode','sslrootcert','sslcert','sslkey','sslnegotiation','uselibpqcompat'])url.searchParams.delete(key);
  const normalized=certificate.replace(/\\n/g,'\n');let valid=false,isCa=false;try{const cert=new X509Certificate(normalized);valid=true;isCa=cert.ca}catch{}
  const hostType=url.hostname.endsWith('.pooler.supabase.com')?'supabase-pooler':url.hostname.endsWith('.supabase.co')?'supabase-direct':'other';
- console.info('Supabase TLS configuration check',JSON.stringify({valid,isCa,hostType}));
+ process.env.NETLIFY_TLS_CHECK=JSON.stringify({valid,isCa,hostType});
  return {connectionString:url.toString(),ssl:{rejectUnauthorized:true,ca:[...rootCertificates,certificate.replace(/\\n/g,'\n')]},idleTimeoutMillis:30000};
 };
