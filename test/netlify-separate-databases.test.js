@@ -1,0 +1,11 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),{PGlite}=require('@electric-sql/pglite'),request=require('supertest'),bcrypt=require('bcryptjs'),fs=require('node:fs'),path=require('node:path');
+test('Netlify login reads the application database and writes rate counters only to its separate database',async()=>{
+ const appDb=new PGlite(),securityDb=new PGlite();const hash=await bcrypt.hash('1234',4);
+ await appDb.exec('CREATE TABLE employees(id bigint PRIMARY KEY,employee_no text,name text,role text,active boolean,password_hash text,reset_allowed boolean)');await appDb.query("INSERT INTO employees VALUES(1,'S01','가상직원','employee',true,$1,false)",[hash]);
+ await securityDb.exec(fs.readFileSync(path.join(__dirname,'../netlify/database/migrations/20261211200654_create-auth-rate-limit/migration.sql'),'utf8'));
+ const calls=[];class FakePool{constructor(opts){this.db=opts.connectionString==='fake-app'?appDb:opts.connectionString==='fake-security'?securityDb:null;if(!this.db)throw Error('unexpected database')}async query(...args){calls.push({security:this.db===securityDb,sql:args[0]});let r=await this.db.query(...args);return {...r,rowCount:r.affectedRows??r.rows.length}}}
+ require('pg').Pool=FakePool;const sp=require.resolve('express-session');require.cache[sp]={id:sp,filename:sp,loaded:true,exports:()=>((req,res,next)=>{req.session={uid:null,cookie:{},regenerate:cb=>cb(),save:cb=>cb(),destroy:cb=>cb()};next()})};const st=require.resolve('connect-pg-simple');require.cache[st]={id:st,filename:st,loaded:true,exports:()=>class{}};
+ process.env.DATABASE_URL='fake-app';process.env.NETLIFY_DB_URL='fake-security';process.env.SESSION_SECRET='fake-test-secret';process.env.NETLIFY_AUTH_PROTECTION='1';process.env.PGSSL='disable';const app=require('../server');
+ try{await request(app).post('/api/login').send({employee_no:'S01',password:'1234'}).expect(200);const count=await securityDb.query('SELECT count(*)::int AS n FROM netlify_auth_rate_limit');assert.equal(count.rows[0].n,1);assert(calls.some(x=>x.security&&x.sql.includes('netlify_auth_rate_limit')));assert(calls.some(x=>!x.security&&x.sql.includes('FROM employees')));assert(!calls.some(x=>!x.security&&x.sql.includes('netlify_auth_rate_limit')))}finally{await appDb.close();await securityDb.close()}
+});
