@@ -1,15 +1,26 @@
 'use strict';
 const {rootCertificates}=require('node:tls');
-const {X509Certificate}=require('node:crypto');
+
+// Netlify values can arrive flattened. Restore PEM line breaks without changing
+// the certificate bytes; malformed content remains malformed and TLS fails shut.
+function normalizeCertificate(certificate){
+ const input=certificate.replace(/\\r\\n/g,'\n').replace(/\\n/g,'\n').trim();
+ return input.replace(/-----BEGIN CERTIFICATE-----([\s\S]*?)-----END CERTIFICATE-----/g,(block,body)=>{
+  const encoded=body.replace(/\s/g,'');
+  if(!encoded||!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded))return block;
+  const lines=encoded.match(/.{1,64}/g).join('\n');
+  return `-----BEGIN CERTIFICATE-----\n${lines}\n-----END CERTIFICATE-----`;
+ });
+}
+
 // pg-connection-string can replace explicit SSL options when sslmode is in the
 // URL. Remove those parameters so the project's CA is always enforced.
-module.exports=function netlifySupabaseConfig(connectionString,certificate){
+function netlifySupabaseConfig(connectionString,certificate){
  if(!connectionString||!certificate)return null;
  const url=new URL(connectionString);
  if(!['postgres:','postgresql:'].includes(url.protocol))throw Error('Invalid database URL');
  for(const key of ['ssl','sslmode','sslrootcert','sslcert','sslkey','sslnegotiation','uselibpqcompat'])url.searchParams.delete(key);
- const normalized=certificate.replace(/\\n/g,'\n');
- let valid=false,isCa=false;try{const cert=new X509Certificate(normalized);valid=true;isCa=cert.ca}catch{}
- process.env.NETLIFY_TLS_CHECK=JSON.stringify({valid,isCa,header:normalized.includes('-----BEGIN CERTIFICATE-----'),footer:normalized.includes('-----END CERTIFICATE-----'),newlines:normalized.includes('\n'),quoted:normalized.startsWith('\"')||normalized.startsWith("'"),base64Only:/^[A-Za-z0-9+/=\s]+$/.test(normalized),short:normalized.length<200});
- return {connectionString:url.toString(),ssl:{rejectUnauthorized:true,ca:[...rootCertificates,certificate.replace(/\\n/g,'\n')]},idleTimeoutMillis:30000};
-};
+ return {connectionString:url.toString(),ssl:{rejectUnauthorized:true,ca:[...rootCertificates,normalizeCertificate(certificate)]},idleTimeoutMillis:30000};
+}
+netlifySupabaseConfig.normalizeCertificate=normalizeCertificate;
+module.exports=netlifySupabaseConfig;
