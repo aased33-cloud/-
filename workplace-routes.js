@@ -3,6 +3,7 @@ const {seoulDate,validDate,months}=require('./rules');
 const {lockPeriods}=require('./period-locks');
 const {registrationStatus}=require('./registration-status');
 const WORKPLACES=['하림','싱그린','정다운','동우','앤에프','중앙축산'];
+const defaultNightRegistrationWorkplace=base=>base==='앤에프'?'동우':['하림','동우'].includes(base)?base:null;
 const monthOK=m=>/^\d{4}-(0[1-9]|1[0-2])$/.test(m||'');
 function nightWeeks(month,workplace){
  const [y,m]=month.split('-').map(Number),first=new Date(Date.UTC(y,m-1,1)),last=new Date(Date.UTC(y,m,0));
@@ -25,7 +26,7 @@ module.exports=function attachWorkplaces(app,pool,user,admin,wrap){
   const blocked=(await c.query('SELECT blocked FROM employee_night_exclusions WHERE employee_id=$1',[employeeId])).rows[0]?.blocked||false;
   const legacyWorkplace=a?.workplace?(a.workplace==='동우'||a.workplace==='앤에프'?'동우':'하림'):null;
   const extra=(await c.query('SELECT workplace,confirmed_harim,confirmed_dongwoo FROM monthly_night_registration_targets WHERE month=$1::date AND employee_id=$2 AND enabled=true',[month+'-01',employeeId])).rows[0];
-  const workplace=extra?.workplace||(['하림','동우'].includes(a?.workplace)?a.workplace:null);
+  const workplace=extra?.workplace||defaultNightRegistrationWorkplace(a?.workplace);
   return {workplace,blocked,baseWorkplace:a?.workplace||null,extraTarget:!!extra,extraConfirmed:!!(extra?.workplace==='하림'?extra.confirmed_harim:extra?.confirmed_dongwoo),legacyWorkplace};
  }
  const targetEmployee=async(req,res)=>{
@@ -44,7 +45,7 @@ module.exports=function attachWorkplaces(app,pool,user,admin,wrap){
    pool.query(`SELECT count(*)::int AS total FROM holiday_dates WHERE excluded=false AND holiday_date >= $1::date AND holiday_date < ($1::date+interval '1 month')`,[d]),
    pool.query(`SELECT employee_id,workplace,week_start::text AS week_start FROM night_unavailable_weeks WHERE week_start >= ($1::date-interval '7 days') AND week_start < ($1::date+interval '1 month')`,[d]),
    pool.query(`SELECT employee_id,workplace FROM monthly_night_registration_targets WHERE month=$1::date AND enabled=true`,[d])]);
-  const people=staff.rows.map(p=>{const targetBasis=p.extra_workplace||(['하림','동우'].includes(p.base)?p.base:null),nightTarget=!!targetBasis&&!p.blocked;
+  const people=staff.rows.map(p=>{const targetBasis=p.extra_workplace||defaultNightRegistrationWorkplace(p.base),nightTarget=!!targetBasis&&!p.blocked;
    const legacy=p.base?(p.base==='동우'||p.base==='앤에프'?'동우':'하림'):null,oldConfirmed=!!p.night_confirmed&&(!p.extra_workplace||p.extra_workplace===legacy),extraConfirmed=p.extra_workplace==='하림'?p.confirmed_harim:p.extra_workplace==='동우'?p.confirmed_dongwoo:false;
    const windowStarts=new Set(targetBasis?nightWeeks(month,targetBasis).map(w=>w.start):[]),unavailableWeekCount=weeks.rows.filter(w=>String(w.employee_id)===String(p.id)&&w.workplace===targetBasis&&windowStarts.has(w.week_start)).length;
    return {id:p.id,name:p.name,employee_no:p.employee_no,base:p.base,night_basis:nightTarget?targetBasis:null,...registrationStatus({attendanceCount:p.attendance_count,noAttendance:p.no_attendance,holidayCount:holidays.rows[0].total,registeredHolidayCount:p.holiday_count,nightTarget,nightConfirmed:oldConfirmed||extraConfirmed,unavailableWeekCount})};

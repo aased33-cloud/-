@@ -63,7 +63,7 @@ test('night selection uses assigned workplace and shares crossing weeks across m
   await request(app).put('/api/night-exclusions/2').send({blocked:true}).expect(200);r=await request(app).get('/api/night-registration?month=2027-01').set('x-test-role','employee').expect(200);assert.equal(r.body.blocked,true);assert.deepEqual(r.body.weeks,[]);
   await request(app).put('/api/night-registration').set('x-test-role','employee').send({month:'2027-01',confirm:true}).expect(403);
   await request(app).put('/api/night-exclusions/2').send({blocked:false}).expect(200);await db.exec("UPDATE monthly_workplace_assignments SET workplace='앤에프' WHERE month='2027-01-01' AND employee_id=2");
-  r=await request(app).get('/api/night-registration?month=2027-01').set('x-test-role','employee').expect(200);assert.equal(r.body.workplace,null);assert.equal(r.body.baseWorkplace,'앤에프');await request(app).put('/api/night-registration/target/2').send({month:'2027-01',workplace:'동우'}).expect(200);r=await request(app).get('/api/night-registration?month=2027-01').set('x-test-role','employee').expect(200);assert.equal(r.body.workplace,'동우');assert.equal(r.body.weeks[0].start,'2026-12-27');assert.equal(r.body.weeks[0].end,'2027-01-01');
+  r=await request(app).get('/api/night-registration?month=2027-01').set('x-test-role','employee').expect(200);assert.equal(r.body.workplace,'동우');assert.equal(r.body.baseWorkplace,'앤에프');assert.equal(r.body.extraTarget,false);assert.equal(r.body.weeks[0].start,'2026-12-27');assert.equal(r.body.weeks[0].end,'2027-01-01');
  }finally{await db.close()}
 });
 
@@ -217,4 +217,23 @@ test('permanent night exclusion removes only night requirement while preserving 
  const q={month:'2026-12',workplace:'하림',shift:'야간',week_start:'2026-11-30'};r=await request(app).get('/api/weekly-shift').query(q).expect(200);assert(r.body.candidates.find(p=>Number(p.id)===2).reasons.includes('관리자 야간 불가'));
  assert.equal((await db.query('SELECT count(*)::int n FROM night_unavailable_weeks WHERE employee_id=2')).rows[0].n,1);
  await request(app).put('/api/night-exclusions/2').send({blocked:false}).expect(200);r=await request(app).get('/api/night-registration').query({month:'2026-12',employee_id:2}).expect(200);assert.equal(r.body.weeks.find(w=>w.start==='2026-11-30').unavailable,true);
+ }finally{await db.close()}});
+
+
+test('NF staff register Dongwoo night weeks without a monthly extra target',async()=>{const {db,app}=await setup();try{
+ const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ await db.query("INSERT INTO monthly_deadlines(kind,month,start_date,deadline_date) VALUES('attendance','2027-01-01',$1::date,$1::date)",[today]);
+ await db.exec("INSERT INTO monthly_workplace_assignments(month,employee_id,workplace) VALUES('2027-01-01',2,'앤에프')");
+ let r=await request(app).get('/api/night-registration?month=2027-01').set('x-test-role','employee').expect(200);
+ assert.equal(r.body.workplace,'동우');assert.equal(r.body.extraTarget,false);
+ assert.deepEqual(r.body.weeks[0],{start:'2026-12-27',end:'2027-01-01',unavailable:false});
+ r=await request(app).get('/api/registration-status?month=2027-01').expect(200);
+ let p=r.body.people.find(x=>Number(x.id)===2);assert.equal(p.night_basis,'동우');assert.equal(p.night,'미확인');
+ await request(app).put('/api/night-registration').set('x-test-role','employee').send({month:'2027-01',week_start:'2026-12-27',unavailable:true}).expect(200);
+ r=await request(app).get('/api/night-registration?month=2027-01').set('x-test-role','employee').expect(200);assert.equal(r.body.weeks[0].unavailable,true);
+ r=await request(app).get('/api/registration-status?month=2027-01').expect(200);
+ p=r.body.people.find(x=>Number(x.id)===2);assert.equal(p.night,'등록 완료');
+ await request(app).put('/api/night-exclusions/2').send({blocked:true}).expect(200);
+ r=await request(app).get('/api/night-registration?month=2027-01').set('x-test-role','employee').expect(200);assert.equal(r.body.blocked,true);assert.deepEqual(r.body.weeks,[]);
+ r=await request(app).get('/api/registration-status?month=2027-01').expect(200);assert.equal(r.body.people.find(x=>Number(x.id)===2).night,'대상 아님');
  }finally{await db.close()}});
