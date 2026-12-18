@@ -218,3 +218,6 @@ CREATE TABLE IF NOT EXISTS attendance_notifications (
 CREATE INDEX IF NOT EXISTS attendance_notifications_recipient_idx ON attendance_notifications(recipient_id,created_at DESC);
 ALTER TABLE attendance_notifications ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE attendance_notifications FROM PUBLIC,anon,authenticated;
+
+-- 안내를 숨긴 직원은 어느 기기에서 로그인해도 다시 표시하지 않는다.
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS registration_guide_hidden boolean NOT NULL DEFAULT false;
