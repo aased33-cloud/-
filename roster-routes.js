@@ -1,6 +1,7 @@
 'use strict';
 const {buildMonthlyRoster,effectiveWeekly}=require('./monthly-roster'),{makeWorkbook}=require('./monthly-workbook'),plan=require('./holiday-plan-routes'),{eligibleStaff}=require('./holiday-planner');
 const shiftRules=require('./shift-rules');
+const {publicRoster,managerRoster}=require('./roster-public');
 const WORK=['하림','싱그린','정다운','동우','앤에프','중앙축산'],SHIFTS=['조출','주간','후출','야간'];
 const key=(d,w,s,n)=>[d,w,s,n].join('|');
 async function readRoster(pool,month){
@@ -32,10 +33,11 @@ async function readRoster(pool,month){
  }
  return {...roster,warnings};
 }
-module.exports=function(app,pool,user,admin,wrap){
+module.exports=function(app,pool,user,admin,wrap,scopedAdmin=admin){
  const getMonth=(req,res)=>{const month=String(req.query.month||'');if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)){res.status(400).json({error:'월을 확인하세요.'});return null}return month};
+ app.get('/api/monthly-roster/public-view',user,wrap(async(req,res)=>{const month=getMonth(req,res);if(!month)return;res.json(publicRoster(await readRoster(pool,month)))}));
  app.get('/api/monthly-roster/check',user,admin,wrap(async(req,res)=>{const month=getMonth(req,res);if(!month)return;const r=await readRoster(pool,month);res.json({month,issues:r.issues,warnings:r.warnings})}));
- app.get('/api/monthly-roster/preview',user,admin,wrap(async(req,res)=>{const month=getMonth(req,res);if(!month)return;res.json(await readRoster(pool,month))}));
- app.get('/api/monthly-roster/export',user,admin,wrap(async(req,res)=>{const month=getMonth(req,res);if(!month)return;const r=await readRoster(pool,month);const blocking=r.issues.filter(issue=>issue.type!=='미배치');if(blocking.length)return res.status(409).json({error:'근무표의 배치 충돌이나 시간 미지정을 먼저 확인하세요.',issues:blocking});const bytes=await makeWorkbook(r);if(!Buffer.isBuffer(bytes)||bytes.length<1024||bytes[0]!==0x50||bytes[1]!==0x4b)throw Error('생성된 엑셀 파일을 확인할 수 없습니다.');res.set('Content-Type','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');res.set('Content-Disposition',`attachment; filename="roster-${month}.xlsx"`);res.send(bytes)}));
+ app.get('/api/monthly-roster/preview',user,wrap(async(req,res)=>{const month=getMonth(req,res);if(!month)return;if(!['admin','workplace_admin'].includes(req.user.role))return res.status(403).json({error:'관리자 권한이 필요합니다.'});const roster=await readRoster(pool,month);res.json(req.user.role==='admin'?roster:managerRoster(roster,req.scope))}));
+ app.get('/api/monthly-roster/export',user,scopedAdmin,wrap(async(req,res)=>{const month=getMonth(req,res);if(!month)return;const r=await readRoster(pool,month);const blocking=r.issues.filter(issue=>issue.type!=='미배치');if(blocking.length)return res.status(409).json({error:'근무표의 배치 충돌이나 시간 미지정을 먼저 확인하세요.',...(req.user.role==='admin'?{issues:blocking}:{})});const bytes=await makeWorkbook(req.user.role==='admin'?r:managerRoster(r,req.scope));if(!Buffer.isBuffer(bytes)||bytes.length<1024||bytes[0]!==0x50||bytes[1]!==0x4b)throw Error('생성된 엑셀 파일을 확인할 수 없습니다.');res.set('Content-Type','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');res.set('Content-Disposition',`attachment; filename="roster-${month}.xlsx"`);res.send(bytes)}));
 };
 module.exports.readRoster=readRoster;

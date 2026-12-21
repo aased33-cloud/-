@@ -1,0 +1,6 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),{managerHolidayView}=require('../holiday-manager-view');
+test('holiday planning limits personal data, slots and candidates to the manager group',()=>{
+ const data={month:'2027-01',dates:[],staff:[{id:1,name:'소속직원'},{id:2,name:'다른직원'}],preferences:[{employee_id:1,note:'A'},{employee_id:2,note:'SECRET'}],external:[],inactiveExternal:[],externalAvailability:[],requirements:[{workplace:'하림'},{workplace:'동우'}],assignments:[{workplace:'하림',employee_id:1},{workplace:'동우',employee_id:2}],weeklyAssignments:[],weekly:[],overrides:[],attendance:[{employee_id:2,note:'SECRET'}],support:[],exclusions:[],restrictions:[],unavailableWeeks:[],workplaces:['하림','동우'],shifts:[],defaults:{'2027-01-01|하림|주간|':1,'2027-01-01|동우|주간|':1},candidates:{'2027-01-01|하림|주간|1':[{type:'staff',id:1},{type:'staff',id:2}],'2027-01-01|동우|주간|1':[{type:'staff',id:2}]},conflicts:[]};
+ const result=managerHolidayView(data,{group:'harim',employeeIds:['1']});assert.deepEqual(result.staff.map(x=>x.id),[1]);assert.deepEqual(result.assignments.map(x=>x.employee_id),[1]);assert.equal(JSON.stringify(result).includes('SECRET'),false);assert.deepEqual(result.candidates['2027-01-01|하림|주간|1'].map(x=>x.id),[1]);assert.deepEqual(result.workplaces,['하림']);
+});

@@ -1,23 +1,27 @@
 'use strict';
 const {validDate}=require('./rules'),{lockPeriods}=require('./period-locks'),shiftRules=require('./shift-rules');
 const holidayPlan=require('./holiday-plan-routes'),{eligibleStaff}=require('./holiday-planner');
+const {workplaceGroup,mayManage}=require('./workplace-groups');
 const WORK=['하림','싱그린','정다운','동우','앤에프','중앙축산'];
-module.exports=function(app,pool,user,admin,wrap){
- app.get('/api/workplace-support',user,admin,wrap(async(req,res)=>{
+module.exports=function(app,pool,user,admin,wrap,scopedAdmin=admin){
+ const groupAllowed=(req,workplace)=>req.user.role!=='workplace_admin'||!!req.scope?.group&&workplaceGroup(workplace)===req.scope.group;
+ const employeeAllowed=(req,id)=>req.user.role!=='workplace_admin'||id==null||mayManage(req.scope,id);
+ app.get('/api/workplace-support',user,scopedAdmin,wrap(async(req,res)=>{
   const m=String(req.query.month||'');if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(m))return res.status(400).json({error:'월을 확인하세요.'});
   const rows=(await pool.query(`SELECT s.work_date::text AS date,s.employee_id,s.workplace,s.shift,e.name,a.workplace AS base FROM daily_workplace_support s JOIN employees e ON e.id=s.employee_id LEFT JOIN monthly_workplace_assignments a ON a.employee_id=s.employee_id AND a.month=$1::date WHERE s.work_date >= $1::date AND s.work_date < ($1::date+interval '1 month') ORDER BY s.work_date,e.name`,[m+'-01'])).rows;
-  res.json({items:rows});
+  res.json({items:req.user.role==='workplace_admin'?rows.filter(x=>employeeAllowed(req,x.employee_id)&&groupAllowed(req,x.workplace)):rows});
  }));
- app.post('/api/workplace-support/swap',user,admin,wrap(async(req,res)=>{
+ app.post('/api/workplace-support/swap',user,scopedAdmin,wrap(async(req,res)=>{
   const date=String(req.body.date||''),ids=[Number(req.body.employee_id),Number(req.body.other_employee_id)],shifts=req.body.shifts||{};
   if(!validDate(date)||ids.some(x=>!Number.isSafeInteger(x)||x<1)||ids[0]===ids[1])return res.status(400).json({error:'교환할 날짜와 직원을 확인하세요.'});
+  if(ids.some(id=>!employeeAllowed(req,id)))return res.status(403).json({error:'담당 그룹의 직원만 변경할 수 있습니다.'});
   const month=date.slice(0,7),c=await pool.connect();try{await c.query('BEGIN');const related=[shiftRules.add(date,-7).slice(0,7),month,shiftRules.add(date,7).slice(0,7)];await lockPeriods(c,related.flatMap(m=>[`attendance:${m}`,`holiday:${m}`]));await c.query('SELECT pg_advisory_xact_lock(hashtext($1),hashtext($2))',['monthly-workplaces-v1',month]);
    const weekday=new Date(date+'T00:00:00Z').getUTCDay();const holiday=await c.query('SELECT 1 FROM holiday_dates WHERE holiday_date=$1::date AND excluded=false',[date]);
    if(holiday.rowCount){
     await c.query('SELECT pg_advisory_xact_lock(hashtext($1),hashtext($2))',['holiday-plan-v1',month]);
     const state=await holidayPlan.readState(c,month),all=[...state.assignments,...state.weeklyAssignments.filter(x=>x.employee_id!==null)].filter(x=>x.date===date),chosen=ids.map(id=>all.filter(x=>Number(x.employee_id)===id));
     if(chosen.some(x=>x.length!==1)||chosen[0][0].workplace===chosen[1][0].workplace){await c.query('ROLLBACK');return res.status(409).json({error:'같은 날짜 서로 다른 작업장의 실제 휴일 배치 두 건을 확인하세요.'})}
-    const slots=chosen.map(x=>x[0]);if(slots.some(a=>all.some(b=>b!==a&&b.workplace===a.workplace&&b.shift===a.shift&&Number(b.slot)===Number(a.slot)))){await c.query('ROLLBACK');return res.status(409).json({error:'주별 담당과 휴일 배치가 중복되어 있습니다. 먼저 확인해 주세요.'})}
+    const slots=chosen.map(x=>x[0]);if(slots.some(slot=>!groupAllowed(req,slot.workplace))){await c.query('ROLLBACK');return res.status(403).json({error:'담당 그룹의 근무지만 변경할 수 있습니다.'})}if(slots.some(a=>all.some(b=>b!==a&&b.workplace===a.workplace&&b.shift===a.shift&&Number(b.slot)===Number(a.slot)))){await c.query('ROLLBACK');return res.status(409).json({error:'주별 담당과 휴일 배치가 중복되어 있습니다. 먼저 확인해 주세요.'})}
     const clean={...state,support:state.support.filter(x=>x.date!==date||!ids.includes(Number(x.employee_id)))},planner=holidayPlan.asPlanner(clean);
     for(let i=0;i<2;i++){
      const destination=slots[1-i],person=planner.staff.find(p=>Number(p.id)===ids[i]),target=planner.slots.find(x=>x.date===date&&x.workplace===destination.workplace&&x.kind===destination.shift&&Number(x.id.split('|').at(-1))===Number(destination.slot));
@@ -48,6 +52,7 @@ module.exports=function(app,pool,user,admin,wrap){
    if(ids.some(id=>weekly.filter(w=>Number(w.employee_id)===id).length>1)||weekly.some(w=>actual.rows.some(x=>Number(x.employee_id)===Number(w.employee_id)&&x.workplace!==w.workplace))){await c.query('ROLLBACK');return res.status(409).json({error:'기존 지원 또는 중복 배치를 먼저 확인해 주세요.'})}
    if(attendance.rowCount){await c.query('ROLLBACK');return res.status(409).json({error:'선택한 직원에게 해당 날짜 근태가 있습니다. 일정을 확인해 주세요.'})}
    const positions=people.map(p=>{const w=weekly.find(x=>Number(x.employee_id)===Number(p.id)),support=actual.rows.find(x=>Number(x.employee_id)===Number(p.id));return {person:p,weekly:w,support,workplace:w?.workplace||support?.workplace||p.base}});
+   if(positions.some(position=>!groupAllowed(req,position.workplace))){await c.query('ROLLBACK');return res.status(403).json({error:'담당 그룹의 근무지만 변경할 수 있습니다.'})}
    if(positions[0].workplace===positions[1].workplace){await c.query('ROLLBACK');return res.status(409).json({error:'서로 다른 작업장에서 근무 중인 직원을 선택하세요.'})}
    for(const {person,weekly:from} of positions){
     const dest=positions.find(x=>Number(x.person.id)!==Number(person.id)),w=dest.weekly;
@@ -67,12 +72,12 @@ module.exports=function(app,pool,user,admin,wrap){
    await c.query('COMMIT');res.json({ok:true});
   }catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}
  }));
- app.put('/api/workplace-support',user,admin,wrap(async(req,res)=>{
+ app.put('/api/workplace-support',user,scopedAdmin,wrap(async(req,res)=>{
   const replaceId=req.body.replace_employee_id==null?null:Number(req.body.replace_employee_id);if(replaceId!==null&&(!Number.isSafeInteger(replaceId)||replaceId<1))return res.status(400).json({error:'기존 지원자를 확인하세요.'});
-  const date=String(req.body.date||''),id=Number(req.body.employee_id),workplace=req.body.workplace===null?null:String(req.body.workplace||''),shift=workplace==='싱그린'&&req.body.shift?String(req.body.shift):null;if(shift!==null&&!['조출','후출'].includes(shift))return res.status(400).json({error:'싱그린 지원 근무시간을 확인하세요.'});if(!validDate(date)||!Number.isSafeInteger(id)||id<1||(workplace!==null&&!WORK.includes(workplace)))return res.status(400).json({error:'날짜, 직원, 지원 작업장을 확인하세요.'});const month=date.slice(0,7),c=await pool.connect();
+  const date=String(req.body.date||''),id=Number(req.body.employee_id),workplace=req.body.workplace===null?null:String(req.body.workplace||''),shift=workplace==='싱그린'&&req.body.shift?String(req.body.shift):null;if(shift!==null&&!['조출','후출'].includes(shift))return res.status(400).json({error:'싱그린 지원 근무시간을 확인하세요.'});if(!validDate(date)||!Number.isSafeInteger(id)||id<1||(workplace!==null&&!WORK.includes(workplace)))return res.status(400).json({error:'날짜, 직원, 지원 작업장을 확인하세요.'});if(!employeeAllowed(req,id)||!employeeAllowed(req,replaceId)||(workplace!==null&&!groupAllowed(req,workplace)))return res.status(403).json({error:'담당 그룹만 변경할 수 있습니다.'});const month=date.slice(0,7),c=await pool.connect();
   try{await c.query('BEGIN');await lockPeriods(c,[`attendance:${month}`,`holiday:${month}`]);await c.query('SELECT pg_advisory_xact_lock(hashtext($1),hashtext($2))',['monthly-workplaces-v1',month]);
    const p=(await c.query('SELECT e.id,a.workplace AS base FROM employees e LEFT JOIN monthly_workplace_assignments a ON a.employee_id=e.id AND a.month=$2::date WHERE e.id=$1 AND e.active=true',[id,month+'-01'])).rows[0];if(!p||!p.base){await c.query('ROLLBACK');return res.status(409).json({error:'활성 직원의 해당 월 기본 작업장을 먼저 지정하세요.'})}if(workplace===p.base){await c.query('ROLLBACK');return res.status(400).json({error:'기본 작업장과 다른 지원 작업장을 선택하세요.'})}
-   const before=(await c.query('SELECT workplace,shift FROM daily_workplace_support WHERE work_date=$1::date AND employee_id=$2',[date,id])).rows[0]||null;
+   const before=(await c.query('SELECT workplace,shift FROM daily_workplace_support WHERE work_date=$1::date AND employee_id=$2',[date,id])).rows[0]||null;if(before&&!groupAllowed(req,before.workplace)){await c.query('ROLLBACK');return res.status(403).json({error:'담당 그룹 밖의 지원은 변경할 수 없습니다.'})}
    let replaced=null;if(replaceId!==null&&replaceId!==id){
     if(!workplace){await c.query('ROLLBACK');return res.status(400).json({error:'변경할 지원 작업장을 확인하세요.'})}
     replaced=(await c.query('SELECT workplace,shift FROM daily_workplace_support WHERE work_date=$1::date AND employee_id=$2',[date,replaceId])).rows[0];
