@@ -15,7 +15,7 @@ function defaults(date,workplace,shift){const weekday=dayOf(date)>=1&&dayOf(date
 function key(date,workplace,shift,slot){return [date,workplace,shift,slot].join('|')}
 async function readState(c,month){
  const param=[month+'-01'],dates=(await c.query(`SELECT id,holiday_date::text date,label,auto_saturday FROM holiday_dates WHERE excluded=false AND holiday_date >= $1::date AND holiday_date < ($1::date+interval '1 month') ORDER BY holiday_date`,param)).rows;
- const staff=(await c.query(`SELECT e.id,e.name,e.employee_no,coalesce(a.workplace,'미배치') base FROM employees e LEFT JOIN monthly_workplace_assignments a ON a.employee_id=e.id AND a.month=$1::date WHERE e.active=true ORDER BY e.name,e.employee_no`,param)).rows;
+ const staff=(await c.query(`SELECT e.id,e.name,e.employee_no,e.role,coalesce(a.workplace,'미배치') base FROM employees e LEFT JOIN monthly_workplace_assignments a ON a.employee_id=e.id AND a.month=$1::date WHERE e.active=true ORDER BY e.name,e.employee_no`,param)).rows;
  const preferences=(await c.query(`SELECT p.employee_id,h.holiday_date::text date,p.status,p.night_status,p.note FROM holiday_preferences p JOIN holiday_dates h ON h.id=p.holiday_id WHERE h.excluded=false AND h.holiday_date >= $1::date AND h.holiday_date < ($1::date+interval '1 month')`,param)).rows;
  const external=(await c.query('SELECT id,name FROM holiday_external_people WHERE month=$1::date AND active=true ORDER BY name,id',param)).rows;
  const inactiveExternal=(await c.query('SELECT id,name FROM holiday_external_people WHERE month=$1::date AND active=false ORDER BY name,id',param)).rows;
@@ -39,7 +39,7 @@ function asPlanner(state){
  const slots=[];for(const d of state.dates)for(const w of WORK)for(const shift of SHIFTS)for(let slot=1;slot<=needFor(state,d.date,w,shift);slot++)slots.push({id:key(d.date,w,shift,slot),date:d.date,workplace:w,kind:shift,role:w==='하림'&&shift==='주간'&&slot===1?'조출':null});
  const staff=state.staff.map(p=>{
   const id=String(p.id),attendance=state.attendance.filter(a=>String(a.employee_id)===id);
-  const blockHarimEarly=state.restrictions.some(r=>String(r.employee_id)===id&&r.restriction==='하림조출');
+  const blockHarimEarly=['admin','workplace_admin'].includes(p.role)||state.restrictions.some(r=>String(r.employee_id)===id&&r.restriction==='하림조출');
   const nightExcluded=state.exclusions.some(x=>String(x.employee_id)===id);
   const availability=Object.fromEntries(state.dates.map(({date})=>{
    const a=state.preferences.find(x=>String(x.employee_id)===id&&x.date===date);
