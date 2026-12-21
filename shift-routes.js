@@ -7,7 +7,7 @@ const monthOK=m=>/^\d{4}-(0[1-9]|1[0-2])$/.test(m||'');
 const previous=m=>{const [y,n]=m.split('-').map(Number);return new Date(Date.UTC(y,n-2,1)).toISOString().slice(0,7)};
 function selected(req,res){const month=String(req.query.month||req.body?.month||''),workplace=String(req.query.workplace||req.body?.workplace||''),shift=String(req.query.shift||req.body?.shift||''),start=String(req.query.week_start||req.body?.week_start||''),spec=R.shiftSpec(workplace,shift);if(!monthOK(month)||!spec||!R.weeks(month,workplace,shift).some(w=>w.start===start)){res.status(400).json({error:'월과 근무 주간을 확인하세요.'});return null}return {month,workplace,shift,start,end:R.add(start,spec.days-1),spec}}
 async function candidates(c,q){
- const people=(await c.query(`SELECT e.id,e.name,e.employee_no,a.workplace AS base,COALESCE(n.blocked,false) AS night_blocked FROM employees e LEFT JOIN monthly_workplace_assignments a ON a.employee_id=e.id AND a.month=$1::date LEFT JOIN employee_night_exclusions n ON n.employee_id=e.id WHERE e.active=true ORDER BY e.name,e.employee_no`,[q.month+'-01'])).rows;
+ const people=(await c.query(`SELECT e.id,e.name,e.employee_no,e.role,a.workplace AS base,COALESCE(n.blocked,false) AS night_blocked FROM employees e LEFT JOIN monthly_workplace_assignments a ON a.employee_id=e.id AND a.month=$1::date LEFT JOIN employee_night_exclusions n ON n.employee_id=e.id WHERE e.active=true ORDER BY e.name,e.employee_no`,[q.month+'-01'])).rows;
  const attend=(await c.query(`SELECT employee_id,type,start_date::text AS start_date,end_date::text AS end_date FROM attendance WHERE start_date <= $2::date AND end_date >= $1::date`,[q.start,q.end])).rows;
  const off=q.shift==='야간'?(await c.query('SELECT employee_id FROM night_unavailable_weeks WHERE workplace=$1 AND week_start=$2::date',[q.workplace,q.start])).rows:[];
  const restriction=q.workplace+q.shift,restrictions=(await c.query('SELECT employee_id FROM employee_shift_restrictions WHERE restriction=$1',[restriction])).rows;
@@ -20,7 +20,7 @@ async function candidates(c,q){
    if(p.night_blocked)reasons.push('관리자 야간 불가');
    if(off.some(x=>String(x.employee_id)===id))reasons.push('불가능 주간 등록');
    if(unavailable)reasons.push('해당 주 평일 근태');
-  }else if(restrictions.some(x=>String(x.employee_id)===id))reasons.push('관리자 근무 불가');
+  }else if(q.workplace==='하림'&&q.shift==='조출'&&['admin','workplace_admin'].includes(p.role))reasons.push('관리자 조출 불가');else if(restrictions.some(x=>String(x.employee_id)===id))reasons.push('관리자 근무 불가');
   const overlaps=assigned.filter(x=>String(x.employee_id)===id&&!(x.workplace===q.workplace&&x.shift===q.shift&&x.week_start===q.start));
   if(support.some(x=>String(x.employee_id)===id&&x.workplace!==q.workplace))reasons.push('다른 작업장 날짜별 지원');
   if(overlaps.some(x=>{const spec=R.shiftSpec(x.workplace,x.shift);return spec&&x.week_start<=q.end&&R.add(x.week_start,spec.days-1)>=q.start}))reasons.push('다른 주별 근무와 중복');

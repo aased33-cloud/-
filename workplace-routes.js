@@ -65,12 +65,13 @@ module.exports=function attachWorkplaces(app,pool,user,admin,wrap,scopedAdmin=ad
   }catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}
  }));
  app.get('/api/night-exclusions',user,scopedAdmin,wrap(async(req,res)=>{const r=await pool.query('SELECT employee_id FROM employee_night_exclusions WHERE blocked=true');res.json(r.rows.filter(x=>employeeAllowed(req,x.employee_id)))}));
- app.get('/api/shift-restrictions',user,scopedAdmin,wrap(async(req,res)=>{const r=await pool.query('SELECT employee_id,restriction FROM employee_shift_restrictions');res.json(r.rows.filter(x=>employeeAllowed(req,x.employee_id)))}));
+ app.get('/api/shift-restrictions',user,scopedAdmin,wrap(async(req,res)=>{const r=await pool.query("SELECT employee_id,restriction FROM employee_shift_restrictions UNION SELECT id AS employee_id,'하림조출' AS restriction FROM employees WHERE active=true AND role IN ('admin','workplace_admin')");res.json(r.rows.filter(x=>employeeAllowed(req,x.employee_id)))}));
  app.put('/api/shift-restrictions/:employeeId',user,scopedAdmin,wrap(async(req,res)=>{
   const id=Number(req.params.employeeId),restriction=String(req.body.restriction||''),blocked=req.body.blocked;
   if(!Number.isSafeInteger(id)||id<1||!['하림조출','동우후출'].includes(restriction)||typeof blocked!=='boolean')return res.status(400).json({error:'직원과 설정을 확인하세요.'});if(!employeeAllowed(req,id)||!groupAllowed(req,restriction.startsWith('하림')?'하림':'동우'))return res.status(403).json({error:'담당 그룹만 설정할 수 있습니다.'});
   const c=await pool.connect();try{await c.query('BEGIN');await c.query('SELECT pg_advisory_xact_lock(hashtext($1),hashtext($2))',['shift-restrictions-v1',String(id)]);
-   if(!(await c.query('SELECT id FROM employees WHERE id=$1 AND active=true',[id])).rowCount){await c.query('ROLLBACK');return res.status(400).json({error:'활성 직원을 선택하세요.'})}
+   const emp=(await c.query('SELECT id,role FROM employees WHERE id=$1 AND active=true FOR UPDATE',[id]));if(!emp.rowCount){await c.query('ROLLBACK');return res.status(400).json({error:'활성 직원을 선택하세요.'})}
+   if(restriction==='하림조출'&&!blocked&&['admin','workplace_admin'].includes(emp.rows[0].role)){await c.query('ROLLBACK');return res.status(409).json({error:'관리자는 하림 조출 불가가 자동 적용됩니다.'})}
    const old=!!(await c.query('SELECT 1 FROM employee_shift_restrictions WHERE employee_id=$1 AND restriction=$2',[id,restriction])).rowCount;
    if(blocked)await c.query('INSERT INTO employee_shift_restrictions(employee_id,restriction) VALUES($1,$2) ON CONFLICT DO NOTHING',[id,restriction]);else await c.query('DELETE FROM employee_shift_restrictions WHERE employee_id=$1 AND restriction=$2',[id,restriction]);
 
