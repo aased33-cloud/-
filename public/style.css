@@ -261,3 +261,33 @@ input.plan-slot{width:100%;min-width:0;text-align:center;font:inherit;background
 }
 /* 로그인 후 근태 등록 안내 */
 .registration-guide-dialog{padding:16px;max-width:500px}.registration-guide-dialog .dialog-header h2{font-size:19px;margin:0}.registration-guide-step{margin:10px 0}.registration-guide-step p{margin:4px 0;font-size:13px;line-height:1.4}.registration-guide-step small{display:block;color:#65778a;font-size:11px}.registration-guide-image{max-height:min(45vh,500px);overflow:auto;overscroll-behavior:contain;margin:6px 0;border:1px solid #d5e3ef;border-radius:8px}.registration-guide-nav{display:flex;align-items:center;justify-content:space-between;margin:6px 0}.registration-guide-nav span{font-size:13px;color:#45617b}.registration-guide-image img{display:block;width:100%;height:auto}.registration-guide-choice{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px;cursor:pointer}.registration-guide-choice input{width:18px;height:18px;accent-color:#1767bf}.registration-guide-start{font-size:13px;color:#315471;margin:7px 0}.registration-guide-note{margin:5px 0 12px;color:#a32938;font-size:12px;line-height:1.4}.registration-guide-dialog .button{min-height:44px}@media(max-width:760px){.registration-guide-dialog{padding:12px}.registration-guide-image{max-height:38vh}}
+
+/* 직원 등록 현황: 월별 기본 작업장으로 묶고 좁은 화면에도 표를 유지 */
+.registration-status-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.registration-status-groups{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.registration-status-groups .button{min-height:44px}
+.registration-status-groups .button[aria-pressed="true"]{background:#1e68b8;border-color:#1e68b8;color:#fff}
+.registration-status-summary{margin:14px 2px;font-weight:700;color:#253c55}
+.registration-status-place{border:1px solid #e2e9ef;border-radius:9px;overflow:hidden;margin:0 0 12px}
+.registration-status-place-title{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;font-size:14px;background:#f1f3f6;color:#374451}
+.registration-status-place-title span{font-size:12px;font-weight:600}
+.registration-status-place[data-workplace="harim"] .registration-status-place-title{background:#fff3d9;color:#805815}
+.registration-status-place[data-workplace="singgreen"] .registration-status-place-title{background:#e5f5ed;color:#216a4b}
+.registration-status-place[data-workplace="jeongdaun"] .registration-status-place-title{background:#fff0ef;color:#9c4650}
+.registration-status-place[data-workplace="central"] .registration-status-place-title{background:#f0ebfa;color:#685190}
+.registration-status-place[data-workplace="dongwoo"] .registration-status-place-title{background:#e4f1fd;color:#205b92}
+.registration-status-place[data-workplace="nf"] .registration-status-place-title{background:#e5f5f5;color:#266d70}
+.registration-status-place .registration-status-table-wrap{border:0;border-radius:0}
+.registration-status-place .registration-status-table thead th{background:#f7fafc;color:#546a80}
+.registration-status-place .registration-status-table th:first-child{width:25%}
+.registration-status-place .registration-status-value[data-status="미등록"],.registration-status-place .registration-status-value[data-status="일부 미등록"],.registration-status-place .registration-status-value[data-status="미확인"]{color:#a62f3b;background:#fff0f0}
+.registration-status-note{margin:12px 0 0}
+@media(max-width:760px){
+ .registration-status-groups{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:6px}
+ .registration-status-groups .button{padding:7px 5px;font-size:12px;line-height:1.4;white-space:normal}
+ .registration-status-heading .button{font-size:12px}
+ .registration-status-place-title{padding:9px 10px}
+ .registration-status-place .registration-status-table{font-size:12px}
+ .registration-status-place .registration-status-table th,.registration-status-place .registration-status-table td{padding:8px 2px}
+ .registration-status-place .registration-status-value{font-size:11px;line-height:1.25;padding:4px 2px;white-space:normal}
+}
