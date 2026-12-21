@@ -25,6 +25,6 @@
   const intervals=[];for(const a of details||[]){if(!a.start_time&&!a.end_time)return true;if(!a.start_time||!a.end_time)continue;const [sh,sm]=a.start_time.split(':').map(Number),[eh,em]=a.end_time.split(':').map(Number),start=sh*60+sm,end=eh*60+em;if(Number.isFinite(start)&&Number.isFinite(end)&&start>=0&&end<=1440&&start<end)intervals.push([start,end])}
   intervals.sort((a,b)=>a[0]-b[0]);let total=0,start=null,end=null;for(const [a,b] of intervals){if(start===null){start=a;end=b}else if(a<=end)end=Math.max(end,b);else{total+=end-start;start=a;end=b}}if(start!==null)total+=end-start;return total>=240;
  }
- function color(e){return hasFourHourAttendance(e.attendanceDetails)?'leave':e.support||(e.annotationOnly&&!e.absenceOnly)?'support':'normal'}
+ function color(e){return (typeof e.fourHour==='boolean'?e.fourHour:hasFourHourAttendance(e.attendanceDetails))?'leave':e.support||(e.annotationOnly&&!e.absenceOnly)?'support':'normal'}
  return {groups,bands,shiftRows,duration,attendanceText,compose,composeScreen,color,hasFourHourAttendance};
 });

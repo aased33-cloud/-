@@ -1,6 +1,6 @@
 CREATE TABLE IF NOT EXISTS employees (
  id bigserial PRIMARY KEY, employee_no text UNIQUE NOT NULL, name text NOT NULL,
- role text NOT NULL DEFAULT 'employee' CHECK (role IN ('employee','admin')),
+ role text NOT NULL DEFAULT 'employee' CHECK (role IN ('employee','admin','workplace_admin')),
  active boolean NOT NULL DEFAULT true, password_hash text,
  reset_allowed boolean NOT NULL DEFAULT false, created_at timestamptz NOT NULL DEFAULT now()
 );
@@ -219,5 +219,8 @@ CREATE INDEX IF NOT EXISTS attendance_notifications_recipient_idx ON attendance_
 ALTER TABLE attendance_notifications ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE attendance_notifications FROM PUBLIC,anon,authenticated;
 
+-- 작업장 관리자는 기존 관리자와 별도 권한으로 분리한다.
+ALTER TABLE employees DROP CONSTRAINT IF EXISTS employees_role_check;
+ALTER TABLE employees ADD CONSTRAINT employees_role_check CHECK (role IN ('employee','admin','workplace_admin'));
 -- 안내를 숨긴 직원은 어느 기기에서 로그인해도 다시 표시하지 않는다.
 ALTER TABLE employees ADD COLUMN IF NOT EXISTS registration_guide_hidden boolean NOT NULL DEFAULT false;
