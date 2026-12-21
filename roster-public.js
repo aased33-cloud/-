@@ -2,7 +2,7 @@
 const {hasFourHourAttendance}=require('./public/roster-layout');
 // 직원 전체 조회에는 근무표 구성에 필요한 정보만 제공한다.
 function publicRoster(roster){
- const days=(roster.days||[]).map(day=>({date:day.date,weekday:day.weekday,holiday:day.holiday,holidayLabel:day.holidayLabel,isPublicHoliday:day.isPublicHoliday,places:Object.fromEntries(Object.entries(day.places||{}).map(([workplace,entries])=>[workplace,entries.map(entry=>({name:entry.name,workplace:entry.workplace,base:entry.base,shift:entry.shift,slot:entry.slot,support:!!entry.support,annotationOnly:!!entry.annotationOnly,absenceOnly:!!entry.absenceOnly,destination:entry.destination||null,fridaySpecial:!!entry.fridaySpecial,attendanceDetails:(entry.attendanceDetails||[]).map(a=>({type:a.type})),fourHour:hasFourHourAttendance(entry.attendanceDetails)}))]))}));
+ const days=(roster.days||[]).map(day=>({date:day.date,weekday:day.weekday,holiday:day.holiday,holidayLabel:day.holidayLabel,isPublicHoliday:day.isPublicHoliday,places:Object.fromEntries(Object.entries(day.places||{}).map(([workplace,entries])=>[workplace,entries.map(entry=>({name:entry.name,workplace:entry.workplace,base:entry.base,shift:entry.shift,slot:entry.slot,support:!!entry.support,annotationOnly:!!entry.annotationOnly,absenceOnly:!!entry.absenceOnly,destination:entry.destination||null,fridaySpecial:!!entry.fridaySpecial,attendanceDetails:(entry.attendanceDetails||[]).map(a=>({type:a.type,start_date:a.start_date,end_date:a.end_date,start_time:a.start_time,end_time:a.end_time,note:a.note||''})),fourHour:hasFourHourAttendance(entry.attendanceDetails)}))]))}));
  return {month:roster.month,days};
 }
 module.exports={publicRoster};
