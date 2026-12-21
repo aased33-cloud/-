@@ -248,3 +248,33 @@ input.plan-slot{width:100%;min-width:0;text-align:center;font:inherit;background
 /* 첫 화면의 주별 야간 담당자 */
 .calendar-night{display:flex;align-items:center;gap:16px;padding:8px 12px;margin-bottom:10px;background:#e6f3ff;border:1px solid #c9dff3;border-radius:10px;color:#163f6e}.calendar-night-heading{display:flex;align-items:center;gap:12px;flex:none}.calendar-night-heading h2{margin:0;font-size:14px;white-space:nowrap}.calendar-night-controls{display:flex;align-items:center;gap:4px;color:#205a92}.calendar-night-controls strong{font-size:12px;white-space:nowrap;min-width:43px;text-align:center}.calendar-night-controls button{min-width:32px;min-height:32px;padding:0;border:0;border-radius:6px;background:#d4e9fc;color:#155897;font-size:20px;line-height:1}.calendar-night-controls button:focus-visible{outline:2px solid #1767bf;outline-offset:2px}.calendar-night-places{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;flex:1;min-width:0;font-size:13px}.calendar-night-place{display:flex;align-items:baseline;gap:7px;min-width:0;padding:2px 12px}.calendar-night-place+ .calendar-night-place{border-left:1px solid #b8d3ea}.calendar-night-name{color:#175a9b;white-space:nowrap}.calendar-night-people{min-width:0;overflow-wrap:anywhere;line-height:1.35}.calendar-night-retry{padding:0 4px;text-decoration:underline}
 @media(max-width:760px){.calendar-night{display:block;padding:7px 10px}.calendar-night-heading{justify-content:space-between;margin-bottom:4px}.calendar-night-controls button{min-width:36px;min-height:34px}.calendar-night-place{padding:2px 6px}.calendar-night-place:first-child{padding-left:0}.calendar-night-places{font-size:12px}}
+
+/* 직원 등록 현황: 월별 기본 작업장으로 묶고 좁은 화면에도 표를 유지 */
+.registration-status-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.registration-status-groups{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.registration-status-groups .button{min-height:44px}
+.registration-status-groups .button[aria-pressed="true"]{background:#1e68b8;border-color:#1e68b8;color:#fff}
+.registration-status-summary{margin:14px 2px;font-weight:700;color:#253c55}
+.registration-status-place{border:1px solid #e2e9ef;border-radius:9px;overflow:hidden;margin:0 0 12px}
+.registration-status-place-title{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;font-size:14px;background:#f1f3f6;color:#374451}
+.registration-status-place-title span{font-size:12px;font-weight:600}
+.registration-status-place[data-workplace="harim"] .registration-status-place-title{background:#fff3d9;color:#805815}
+.registration-status-place[data-workplace="singgreen"] .registration-status-place-title{background:#e5f5ed;color:#216a4b}
+.registration-status-place[data-workplace="jeongdaun"] .registration-status-place-title{background:#fff0ef;color:#9c4650}
+.registration-status-place[data-workplace="central"] .registration-status-place-title{background:#f0ebfa;color:#685190}
+.registration-status-place[data-workplace="dongwoo"] .registration-status-place-title{background:#e4f1fd;color:#205b92}
+.registration-status-place[data-workplace="nf"] .registration-status-place-title{background:#e5f5f5;color:#266d70}
+.registration-status-place .registration-status-table-wrap{border:0;border-radius:0}
+.registration-status-place .registration-status-table thead th{background:#f7fafc;color:#546a80}
+.registration-status-place .registration-status-table th:first-child{width:25%}
+.registration-status-place .registration-status-value[data-status="미등록"],.registration-status-place .registration-status-value[data-status="일부 미등록"],.registration-status-place .registration-status-value[data-status="미확인"]{color:#a62f3b;background:#fff0f0}
+.registration-status-note{margin:12px 0 0}
+@media(max-width:760px){
+ .registration-status-groups{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:6px}
+ .registration-status-groups .button{padding:7px 5px;font-size:12px;line-height:1.4;white-space:normal}
+ .registration-status-heading .button{font-size:12px}
+ .registration-status-place-title{padding:9px 10px}
+ .registration-status-place .registration-status-table{font-size:12px}
+ .registration-status-place .registration-status-table th,.registration-status-place .registration-status-table td{padding:8px 2px}
+ .registration-status-place .registration-status-value{font-size:11px;line-height:1.25;padding:4px 2px;white-space:normal}
+}

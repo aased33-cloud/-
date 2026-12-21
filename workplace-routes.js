@@ -51,7 +51,7 @@ module.exports=function attachWorkplaces(app,pool,user,admin,wrap,scopedAdmin=ad
    const legacy=p.base?(p.base==='동우'||p.base==='앤에프'?'동우':'하림'):null,oldConfirmed=!!p.night_confirmed&&(!p.extra_workplace||p.extra_workplace===legacy),extraConfirmed=p.extra_workplace==='하림'?p.confirmed_harim:p.extra_workplace==='동우'?p.confirmed_dongwoo:false;
    const windowStarts=new Set(targetBasis?nightWeeks(month,targetBasis).map(w=>w.start):[]),unavailableWeekCount=weeks.rows.filter(w=>String(w.employee_id)===String(p.id)&&w.workplace===targetBasis&&windowStarts.has(w.week_start)).length;
    return {id:p.id,name:p.name,employee_no:p.employee_no,base:p.base,night_basis:nightTarget?targetBasis:null,...registrationStatus({attendanceCount:p.attendance_count,noAttendance:p.no_attendance,holidayCount:holidays.rows[0].total,registeredHolidayCount:p.holiday_count,nightTarget,nightConfirmed:oldConfirmed||extraConfirmed,unavailableWeekCount})};
-  });res.json({month,people:people.filter(p=>p.incomplete),pending_policy_count:0,extra_targets:extra.rows.filter(p=>employeeAllowed(req,p.employee_id))});
+  });res.json({month,people:people.filter(p=>p.incomplete),all_people:people,pending_policy_count:0,extra_targets:extra.rows.filter(p=>employeeAllowed(req,p.employee_id))});
  }));
  app.put('/api/night-registration/target/:employeeId',user,scopedAdmin,wrap(async(req,res)=>{
   const month=validateMonth(req,res);if(!month)return;const id=Number(req.params.employeeId),workplace=req.body.workplace;
