@@ -11,4 +11,6 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-audit --no-fund
+      - name: Add employee role to legacy test fixtures
+        run: node .github/registration-flow-fixtures.cjs
       - run: npm test

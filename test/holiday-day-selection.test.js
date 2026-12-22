@@ -19,7 +19,7 @@ async function setup(role='employee'){
   let html='';Object.defineProperty(nodes[id],'innerHTML',{get:()=>html,set:v=>{html=v;clickables[kind]=fill(kind,v);clickables.retry=fill('retry',nodes['#holiday-rows'].innerHTML+nodes['#holiday-night-rows'].innerHTML);}});
  }
  const doc={querySelector(s){if(nodes[s])return nodes[s];const m=s.match(/^\[data-holiday-(day|night|retry)="([^"]+)"\]$/);return m?clickables[m[1]].find(x=>Object.values(x.dataset).includes(m[2])):null},querySelectorAll(s){if(s==='[data-holiday-day]')return clickables.day;if(s==='[data-holiday-night]')return clickables.night;if(s==='[data-holiday-retry]')return clickables.retry;if(s.includes('data-holiday-feedback'))return [];return [...clickables.day,...clickables.night,...clickables.retry,nodes['#holiday-all'],...nodes['#holiday-employee']?[nodes['#holiday-employee']]:[]]}};
- const context=vm.createContext({month:'2027-01',view:'registration-holiday',user:{id:role==='admin'?1:2,role},holidayEmployee:'2',employees:[],seoulToday:()=> '2026-12-18',esc:String,monthControl:()=>'',registrationSteps:()=>'',shell:()=>{},bindMonth:()=>{},bindRegistrationSteps:()=>{},document:doc,confirm:()=>true,api:async(url,opts)=>{
+ const context=vm.createContext({guidedFlow:null,month:'2027-01',view:'registration-holiday',user:{id:role==='admin'?1:2,role},holidayEmployee:'2',employees:[],seoulToday:()=> '2026-12-18',esc:String,monthControl:()=>'',registrationSteps:()=>'',shell:()=>{},bindMonth:()=>{},bindRegistrationSteps:()=>{},document:doc,confirm:()=>true,api:async(url,opts)=>{
   if(!opts){if(url.startsWith('/api/holidays?'))return holidayDates;if(url.startsWith('/api/holiday-preferences?'))return structuredClone(stored);if(url.startsWith('/api/deadlines?'))return {holiday_start:'2026-12-01',holiday:'2026-12-31'};if(url==='/api/employees')return [{id:1,active:true},{id:2,active:true}];}
   requests.push({url,method:opts.method,body:opts.body?JSON.parse(opts.body):null});if(fail){fail=false;throw Error('test failure')}
   if(opts.method==='PUT'&&url.endsWith('/bulk-available')){stored=holidayDates.map(h=>({holiday_id:h.id,employee_id:'2',status:'available',night_status:'allowed',note:''}));return {ok:true}}
@@ -46,3 +46,4 @@ test('day changes sync night while separate night overrides and previous data re
   await t.click('day',1,'available');assert.equal(t.requests.at(-1).method,'DELETE');
  }
 });
+
