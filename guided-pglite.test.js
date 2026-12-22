@@ -27,7 +27,7 @@ test('guided registration persists progress, keeps existing holiday choices and 
   await request(app).put('/api/holiday-preferences/initialize').send({month}).expect(200);
   const existing=(await db.query('SELECT status,night_status FROM holiday_preferences WHERE employee_id=1')).rows[0];
   assert.deepEqual(existing,{status:'unavailable',night_status:'allowed'});
-  await db.query("UPDATE monthly_deadlines SET deadline_date=$1::date-1 WHERE month=$2::date",[current,first]);
+  await db.query("UPDATE monthly_deadlines SET start_date=$1::date-2,deadline_date=$1::date-1 WHERE month=$2::date",[current,first]);
   await request(app).put('/api/registration-flow/stage').send({month,stage:'night'}).expect(200);
   await request(app).put('/api/night-registration').send({month,confirm:true}).expect(200);
   await request(app).put('/api/registration-flow/stage').send({month,stage:'review'}).expect(200);
