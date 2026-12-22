@@ -206,3 +206,6 @@ CREATE TABLE IF NOT EXISTS attendance_notifications (
 CREATE INDEX IF NOT EXISTS attendance_notifications_recipient_idx ON attendance_notifications(recipient_id,created_at DESC);
 ALTER TABLE attendance_notifications ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE attendance_notifications FROM PUBLIC,anon,authenticated;
+
+-- Account-level guided registration state; NULL means no guided flow started.
+ALTER TABLE attendance_registration_progress ADD COLUMN IF NOT EXISTS flow_stage text;

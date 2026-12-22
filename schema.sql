@@ -224,3 +224,6 @@ ALTER TABLE employees DROP CONSTRAINT IF EXISTS employees_role_check;
 ALTER TABLE employees ADD CONSTRAINT employees_role_check CHECK (role IN ('employee','admin','workplace_admin'));
 -- 안내를 숨긴 직원은 어느 기기에서 로그인해도 다시 표시하지 않는다.
 ALTER TABLE employees ADD COLUMN IF NOT EXISTS registration_guide_hidden boolean NOT NULL DEFAULT false;
+
+-- Account-level guided registration state; NULL means no guided flow started.
+ALTER TABLE attendance_registration_progress ADD COLUMN IF NOT EXISTS flow_stage text;
