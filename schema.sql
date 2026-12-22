@@ -222,3 +222,6 @@ REVOKE ALL ON TABLE attendance_notifications FROM PUBLIC,anon,authenticated;
 -- 작업장 관리자는 기존 관리자와 별도 권한으로 분리한다.
 ALTER TABLE employees DROP CONSTRAINT IF EXISTS employees_role_check;
 ALTER TABLE employees ADD CONSTRAINT employees_role_check CHECK (role IN ('employee','admin','workplace_admin'));
+
+-- Account-level guided registration state; NULL means no guided flow started.
+ALTER TABLE attendance_registration_progress ADD COLUMN IF NOT EXISTS flow_stage text;

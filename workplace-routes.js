@@ -2,8 +2,10 @@
 const {seoulDate,validDate,months}=require('./rules');
 const {lockPeriods}=require('./period-locks');
 const {registrationStatus}=require('./registration-status');
+const flowRules=require('./registration-flow-state');
 const {GROUPS,workplaceGroup,mayManage}=require('./workplace-groups');
 const WORKPLACES=['하림','싱그린','정다운','동우','앤에프','중앙축산'];
+const defaultNightRegistrationWorkplace=base=>base==='앤에프'?'동우':['하림','동우'].includes(base)?base:null;
 const monthOK=m=>/^\d{4}-(0[1-9]|1[0-2])$/.test(m||'');
 function nightWeeks(month,workplace){
  const [y,m]=month.split('-').map(Number),first=new Date(Date.UTC(y,m-1,1)),last=new Date(Date.UTC(y,m,0));
@@ -20,6 +22,8 @@ module.exports=function attachWorkplaces(app,pool,user,admin,wrap,scopedAdmin=ad
  const lock=async(c,m)=>c.query('SELECT pg_advisory_xact_lock(hashtext($1),hashtext($2))',['monthly-workplaces-v1',m]);
  async function registrationOpen(c,req,month){
   if(req.user.role==='admin'||req.user.role==='workplace_admin')return true;
+  const active=(await c.query("SELECT 1 FROM attendance_registration_progress WHERE employee_id=$1 AND month=$2::date AND flow_stage IS NOT NULL AND flow_stage<>'completed'",[req.user.id,month+'-01'])).rowCount;
+  if(active)return true;
   const p=(await c.query("SELECT start_date::text s,deadline_date::text d FROM monthly_deadlines WHERE kind='attendance' AND month=$1::date",[month+'-01'])).rows[0];
   return !!p?.s&&seoulDate()>=p.s&&seoulDate()<=p.d;
  }
@@ -28,7 +32,7 @@ module.exports=function attachWorkplaces(app,pool,user,admin,wrap,scopedAdmin=ad
   const blocked=(await c.query('SELECT blocked FROM employee_night_exclusions WHERE employee_id=$1',[employeeId])).rows[0]?.blocked||false;
   const legacyWorkplace=a?.workplace?(a.workplace==='동우'||a.workplace==='앤에프'?'동우':'하림'):null;
   const extra=(await c.query('SELECT workplace,confirmed_harim,confirmed_dongwoo FROM monthly_night_registration_targets WHERE month=$1::date AND employee_id=$2 AND enabled=true',[month+'-01',employeeId])).rows[0];
-  const workplace=extra?.workplace||(['하림','동우'].includes(a?.workplace)?a.workplace:null);
+  const workplace=extra?.workplace||defaultNightRegistrationWorkplace(a?.workplace);
   return {workplace,blocked,baseWorkplace:a?.workplace||null,extraTarget:!!extra,extraConfirmed:!!(extra?.workplace==='하림'?extra.confirmed_harim:extra?.confirmed_dongwoo),legacyWorkplace};
  }
  const targetEmployee=async(req,res)=>{
@@ -40,6 +44,75 @@ module.exports=function attachWorkplaces(app,pool,user,admin,wrap,scopedAdmin=ad
   if(!(await pool.query('SELECT id FROM employees WHERE id=$1 AND active=true',[id])).rowCount){res.status(400).json({error:'활성 직원을 선택하세요.'});return null}
   return id;
  };
+ // Account-scoped workflow. All progress is stored in the shared database.
+ async function flowSnapshot(c,employeeId,month){
+  const d=month+'-01';
+  const [progress,attendance,holiday,ctx,deadlines]=await Promise.all([
+   c.query('SELECT no_attendance,night_confirmed,flow_stage FROM attendance_registration_progress WHERE employee_id=$1 AND month=$2::date',[employeeId,d]),
+   c.query("SELECT count(*)::int AS total FROM attendance WHERE employee_id=$1 AND start_date < ($2::date+interval '1 month') AND end_date >= $2::date",[employeeId,d]),
+   c.query("SELECT count(*)::int AS total,count(p.holiday_id)::int AS registered FROM holiday_dates h LEFT JOIN holiday_preferences p ON p.holiday_id=h.id AND p.employee_id=$2 WHERE h.excluded=false AND h.holiday_date >= $1::date AND h.holiday_date < ($1::date+interval '1 month')",[d,employeeId]),
+   nightContext(c,employeeId,month),
+   c.query("SELECT kind,start_date::text AS start_date,deadline_date::text AS deadline_date FROM monthly_deadlines WHERE month=$1::date",[d])
+  ]);
+  const p=progress.rows[0]||{},windows=ctx.workplace&&!ctx.blocked?nightWeeks(month,ctx.workplace):[];
+  const selected=windows.length?(await c.query('SELECT week_start::text AS week_start FROM night_unavailable_weeks WHERE employee_id=$1 AND workplace=$2 AND week_start=ANY($3::date[])',[employeeId,ctx.workplace,windows.map(w=>w.start)])).rows:[];
+  const nightConfirmed=ctx.extraConfirmed||(!ctx.extraTarget||ctx.workplace===ctx.legacyWorkplace)&&!!p.night_confirmed;
+  const inputs={attendanceCount:Number(attendance.rows[0]?.total||0),noAttendance:!!p.no_attendance,holidayCount:Number(holiday.rows[0]?.total||0),holidaysRegistered:Number(holiday.rows[0]?.registered||0),nightTarget:(!ctx.baseWorkplace&&!ctx.workplace&&!ctx.blocked)?null:!!ctx.workplace&&!ctx.blocked,nightConfirmed,unavailableWeekCount:selected.length};
+  const periods=deadlines.rows,day=seoulDate(),open=['attendance','holiday'].every(kind=>{const x=periods.find(z=>z.kind===kind);return !!x?.start_date&&!!x?.deadline_date&&x.start_date<=day&&day<=x.deadline_date});
+  const stage=p.flow_stage||null,active=!!stage&&stage!=='completed';
+  return {month,stage,active,open,needs_registration:!flowRules.readyToFinish(inputs),inputs};
+ }
+ app.get('/api/registration-flow/active',user,wrap(async(req,res)=>{
+  const r=await pool.query("SELECT month::text AS month,flow_stage AS stage FROM attendance_registration_progress WHERE employee_id=$1 AND flow_stage IS NOT NULL AND flow_stage<>'completed' ORDER BY month DESC LIMIT 1",[req.user.id]);
+  res.set('Cache-Control','no-store');res.json(r.rows.length?{active:true,month:r.rows[0].month.slice(0,7),stage:r.rows[0].stage}:{active:false});
+ }));
+ app.get('/api/registration-flow',user,wrap(async(req,res)=>{
+  const month=validateMonth(req,res);if(!month)return;
+  res.set('Cache-Control','no-store');res.json(await flowSnapshot(pool,req.user.id,month));
+ }));
+ app.post('/api/registration-flow/start',user,wrap(async(req,res)=>{
+  const month=validateMonth(req,res);if(!month)return;
+  const c=await pool.connect();try{
+   await c.query('BEGIN');await lockPeriods(c,[`attendance:${month}`,`holiday:${month}`]);
+   await c.query("SELECT pg_advisory_xact_lock(hashtext($1),hashtext($2))",['registration-flow-user',String(req.user.id)]);
+   const other=await c.query("SELECT 1 FROM attendance_registration_progress WHERE employee_id=$1 AND month<>$2::date AND flow_stage IS NOT NULL AND flow_stage<>'completed' LIMIT 1",[req.user.id,month+'-01']);
+   if(other.rowCount){await c.query('ROLLBACK');return res.status(409).json({error:'다른 달의 진행 중인 근태등록을 먼저 완료해 주세요. 새로고침 후 이어서 등록할 수 있습니다.'})}
+   const status=await flowSnapshot(c,req.user.id,month);
+   if(!status.open&&!status.active&&!['admin','workplace_admin'].includes(req.user.role)){await c.query('ROLLBACK');return res.status(403).json({error:'근태 등록 기간이 아닙니다.'})}
+   if(!status.active&&status.inputs.nightTarget===null){await c.query('ROLLBACK');return res.status(409).json({error:'기본 작업장이 배치되지 않았습니다. 관리자에게 문의해 주세요.'})}
+   if(!status.active)await c.query("INSERT INTO attendance_registration_progress(month,employee_id,flow_stage) VALUES($1::date,$2,'attendance') ON CONFLICT(month,employee_id) DO UPDATE SET flow_stage='attendance',updated_at=now()",[month+'-01',req.user.id]);
+   await c.query('COMMIT');res.json({ok:true,stage:status.active?status.stage:'attendance'});
+  }catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}
+ }));
+ app.put('/api/registration-flow/stage',user,wrap(async(req,res)=>{
+  const month=validateMonth(req,res);if(!month)return;const wanted=String(req.body.stage||'');
+  if(!flowRules.STAGES.includes(wanted))return res.status(400).json({error:'등록 단계를 확인하세요.'});
+  const c=await pool.connect();try{
+   await c.query('BEGIN');await lockPeriods(c,[`attendance:${month}`,`holiday:${month}`]);
+   const status=await flowSnapshot(c,req.user.id,month);
+   if(!status.active){await c.query('ROLLBACK');return res.status(409).json({error:'근태등록을 먼저 시작해 주세요.'})}
+   const order=flowRules.STAGES.indexOf(wanted),current=flowRules.STAGES.indexOf(status.stage);
+   if(current<0){await c.query('ROLLBACK');return res.status(409).json({error:'현재 등록 단계를 확인할 수 없습니다.'})}
+   if(order>current){const expected=status.stage==='attendance'?'holiday':status.stage==='holiday'?(status.inputs.nightTarget?'night':'review'):status.stage==='night'?'review':null;if(wanted!==expected){await c.query('ROLLBACK');return res.status(409).json({error:'현재 단계의 확인을 마친 뒤 다음 단계로 진행해 주세요.'})}}
+   if(order>0&&!flowRules.attendanceReady(status.inputs)){await c.query('ROLLBACK');return res.status(409).json({error:'근태를 등록하거나 등록할 근태 없음을 선택해 주세요.'})}
+   if(order>1&&!flowRules.holidaysReady(status.inputs)){await c.query('ROLLBACK');return res.status(409).json({error:'휴일근무 가능 여부를 확인해 주세요.'})}
+   if(order>2&&(!flowRules.nightReady(status.inputs)||(status.inputs.nightTarget===true&&!status.inputs.nightConfirmed))){await c.query('ROLLBACK');return res.status(409).json({error:'야간 불가능 주간의 선택 확인을 눌러 주세요.'})}
+   if(wanted==='night'&&!status.inputs.nightTarget){await c.query('ROLLBACK');return res.status(409).json({error:'야간 등록 대상이 아닙니다.'})}
+   await c.query('UPDATE attendance_registration_progress SET flow_stage=$3,updated_at=now() WHERE employee_id=$1 AND month=$2::date',[req.user.id,month+'-01',wanted]);
+   await c.query('COMMIT');res.json({ok:true,stage:wanted});
+  }catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}
+ }));
+ app.post('/api/registration-flow/finish',user,wrap(async(req,res)=>{
+  const month=validateMonth(req,res);if(!month)return;
+  const c=await pool.connect();try{
+   await c.query('BEGIN');await lockPeriods(c,[`attendance:${month}`,`holiday:${month}`]);
+   const status=await flowSnapshot(c,req.user.id,month);
+   if(!status.active||status.stage!=='review'){await c.query('ROLLBACK');return res.status(409).json({error:'마지막 확인 단계에서 완료해 주세요.'})}
+   if(!flowRules.readyToFinish(status.inputs)||(status.inputs.nightTarget===true&&!status.inputs.nightConfirmed)){await c.query('ROLLBACK');return res.status(409).json({error:'미완료 항목을 확인해 주세요.'})}
+   await c.query("UPDATE attendance_registration_progress SET flow_stage='completed',updated_at=now() WHERE employee_id=$1 AND month=$2::date",[req.user.id,month+'-01']);
+   await c.query('COMMIT');res.json({ok:true});
+  }catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}
+ }));
  app.get('/api/registration-status',user,scopedAdmin,wrap(async(req,res)=>{
   const month=validateMonth(req,res);if(!month)return;const d=month+'-01';
   const [staff,holidays,weeks,extra]=await Promise.all([
@@ -47,10 +120,10 @@ module.exports=function attachWorkplaces(app,pool,user,admin,wrap,scopedAdmin=ad
    pool.query(`SELECT count(*)::int AS total FROM holiday_dates WHERE excluded=false AND holiday_date >= $1::date AND holiday_date < ($1::date+interval '1 month')`,[d]),
    pool.query(`SELECT employee_id,workplace,week_start::text AS week_start FROM night_unavailable_weeks WHERE week_start >= ($1::date-interval '7 days') AND week_start < ($1::date+interval '1 month')`,[d]),
    pool.query(`SELECT employee_id,workplace FROM monthly_night_registration_targets WHERE month=$1::date AND enabled=true`,[d])]);
-  const people=staff.rows.filter(p=>employeeAllowed(req,p.id)).map(p=>{const targetBasis=p.extra_workplace||(['하림','동우'].includes(p.base)?p.base:null),nightTarget=!!targetBasis&&!p.blocked;
+  const people=staff.rows.filter(p=>employeeAllowed(req,p.id)).map(p=>{const targetBasis=p.extra_workplace||defaultNightRegistrationWorkplace(p.base),nightTarget=!!targetBasis&&!p.blocked;
    const legacy=p.base?(p.base==='동우'||p.base==='앤에프'?'동우':'하림'):null,oldConfirmed=!!p.night_confirmed&&(!p.extra_workplace||p.extra_workplace===legacy),extraConfirmed=p.extra_workplace==='하림'?p.confirmed_harim:p.extra_workplace==='동우'?p.confirmed_dongwoo:false;
    const windowStarts=new Set(targetBasis?nightWeeks(month,targetBasis).map(w=>w.start):[]),unavailableWeekCount=weeks.rows.filter(w=>String(w.employee_id)===String(p.id)&&w.workplace===targetBasis&&windowStarts.has(w.week_start)).length;
-   return {id:p.id,name:p.name,employee_no:p.employee_no,base:p.base,night_basis:nightTarget?targetBasis:null,...registrationStatus({attendanceCount:p.attendance_count,noAttendance:p.no_attendance,holidayCount:holidays.rows[0].total,registeredHolidayCount:p.holiday_count,nightTarget,nightConfirmed:oldConfirmed||extraConfirmed,unavailableWeekCount})};
+   return {id:p.id,name:p.name,employee_no:p.employee_no,base:p.base,night_basis:nightTarget?targetBasis:null,night_blocked:!!p.blocked,night_weeks:nightTarget?nightWeeks(month,targetBasis).map(w=>({...w,unavailable:weeks.rows.some(x=>String(x.employee_id)===String(p.id)&&x.workplace===targetBasis&&x.week_start===w.start)})):[],...registrationStatus({attendanceCount:p.attendance_count,noAttendance:p.no_attendance,holidayCount:holidays.rows[0].total,registeredHolidayCount:p.holiday_count,nightTarget,nightConfirmed:oldConfirmed||extraConfirmed,unavailableWeekCount})};
   });res.json({month,people:people.filter(p=>p.incomplete),all_people:people,pending_policy_count:0,extra_targets:extra.rows.filter(p=>employeeAllowed(req,p.employee_id))});
  }));
  app.put('/api/night-registration/target/:employeeId',user,scopedAdmin,wrap(async(req,res)=>{
@@ -135,10 +208,7 @@ module.exports=function attachWorkplaces(app,pool,user,admin,wrap,scopedAdmin=ad
   const month=validateMonth(req,res);if(!month)return;const employeeId=await targetEmployee(req,res);if(employeeId===null)return;
   const c=await pool.connect();try{
    await c.query('BEGIN');await lockPeriods(c,[`attendance:${month}`]);
-   if(!['admin','workplace_admin'].includes(req.user.role)){
-    const period=(await c.query("SELECT start_date::text AS s,deadline_date::text AS d FROM monthly_deadlines WHERE kind='attendance' AND month=$1::date",[month+'-01'])).rows[0];
-    if(!period?.s||seoulDate()<period.s||seoulDate()>period.d){await c.query('ROLLBACK');return res.status(403).json({error:'근태 등록 기간이 아닙니다.'})}
-   }
+   if(!await registrationOpen(c,req,month)){await c.query('ROLLBACK');return res.status(403).json({error:'근태 등록 기간이 아닙니다.'})}
    const existing=await c.query("SELECT 1 FROM attendance WHERE employee_id=$1 AND start_date < ($2::date+interval '1 month') AND end_date >= $2::date LIMIT 1",[employeeId,month+'-01']);
    if(existing.rowCount){await c.query('ROLLBACK');return res.status(409).json({error:'이미 등록된 근태 일정이 있습니다.'})}
    await c.query('INSERT INTO attendance_registration_progress(month,employee_id,no_attendance) VALUES($1::date,$2,true) ON CONFLICT(month,employee_id) DO UPDATE SET no_attendance=true,updated_at=now()',[month+'-01',employeeId]);
