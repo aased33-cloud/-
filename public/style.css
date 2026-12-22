@@ -278,3 +278,19 @@ input.plan-slot{width:100%;min-width:0;text-align:center;font:inherit;background
  .registration-status-place .registration-status-table th,.registration-status-place .registration-status-table td{padding:8px 2px}
  .registration-status-place .registration-status-value{font-size:11px;line-height:1.25;padding:4px 2px;white-space:normal}
 }
+
+/* 직원별 야간·휴일 가능 여부 */
+.availability-person{border:1px solid #dce7f1;border-radius:10px;padding:14px;margin:12px 0}
+.availability-person h3{margin:0 0 12px;font-size:16px}
+.availability-columns{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:12px}
+.availability-columns section{min-width:0;background:#f7faff;border:1px solid #e0eaf2;border-radius:8px;padding:9px}
+.availability-columns h4{margin:0 0 8px;font-size:13px;color:#164e83}
+.availability-line{padding:6px 0;border-top:1px solid #e3ebf1;color:#15518c;font-size:13px;overflow-wrap:anywhere}
+.availability-line.is-unavailable{color:#ba3041;text-decoration:line-through}
+.availability-line.is-unknown{color:#7c8794}
+@media(max-width:650px){.availability-columns{grid-template-columns:1fr;gap:8px}.availability-person{padding:10px}.availability-line{font-size:13px}}
+
+/* Guided registration entry and completion actions */
+.nav [data-view="registration"]{border:2px solid #1767bf;background:#e7f3ff;color:#12518c;font-weight:700}
+.flow-next{min-height:50px;margin:16px 0;background:#1767bf;color:#fff;font-weight:700}
+@media(max-width:760px){.flow-next{font-size:15px;min-height:50px}.registration-actions{gap:8px}}
